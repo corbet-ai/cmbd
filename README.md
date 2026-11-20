@@ -1,0 +1,371 @@
+# cmbd
+
+Embeddings with interchangeable backends. One `Embedder` trait, one `Vector`
+that always carries its provenance, one conformance suite that every backend
+must pass. The default model is **EmbeddingGemma 2** (Google DeepMind,
+Apache-2.0): 768 dimensions, Matryoshka 512/256/128, 8,192-token context.
+
+License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
+
+| Part | What |
+| --- | --- |
+| `crates/cmbd` | Core: `Embedder`, `Vector`, `Provenance`, compatibility rules, Matryoshka truncation, int8/f16 conversion, `.cmbv` vector files, model preset, prompts, cost `Meter` hook |
+| `crates/cmbd-cloudflare` | Backend: Cloudflare Workers AI over REST, metered cost on every result |
+| `crates/cmbd-local` | Backend: ONNX Runtime (`ort`), CPU, for servers and desktops; first-run model download |
+| `packages/cmbd-web` | Backend: browser and Node, transformers.js (WebGPU, WASM fallback), same provenance |
+| `crates/cmbd-conformance` | The suite: 50 fixture texts, a recorded reference, agreement metrics, `cmbd-bench` |
+| `fixtures/` | `texts.json`, `reference/` (full-precision vectors), `golden/` (byte-exact shrunk/quantised sets) |
+
+Nothing is published to crates.io or npm yet; the crates and the package are
+`publish = false` / `private`.
+
+## Embedding a text
+
+Rust service, local backend (first call downloads the 207 MB q4 build into the
+cache directory):
+
+```rust
+use cmbd::{EmbedOptions, Embedder, Format, Prompt};
+use cmbd_local::{LocalEmbedder, Variant};
+
+let embedder = LocalEmbedder::download("/var/cache/cmbd", Variant::Q4, 4)?;
+let out = embedder.embed(&["Pflegefachperson gesucht"], &EmbedOptions::default())?;
+let v = &out.vectors[0];                     // 768 f32, provenance attached
+let stored = v.truncate(256)?.convert(Format::Int8)?;   // 260 bytes
+let query = embedder.embed(
+    &["nurse job in Zurich"],
+    &EmbedOptions { prompt: Prompt::None, dims: Some(256), format: Format::Int8 },
+)?.vectors.remove(0);
+let score = query.cosine(&stored)?;          // refuses foreign vectors by provenance
+```
+
+Same call against Workers AI, with a budget hook (`cmbd-cloudflare`):
+
+```rust
+let embedder = CloudflareEmbedder::new(account_id, api_token).meter(my_ledger);
+let out = embedder.embed(&texts, &EmbedOptions::default())?;
+println!("{:?}", out.cost);                  // Some(Cost { neurons: 0.36 })
+```
+
+Browser app (`packages/cmbd-web`):
+
+```js
+import { createEmbedder } from "@corbet-libre/cmbd-web";
+
+const embedder = await createEmbedder();             // WebGPU if present, else WASM
+const [v] = await embedder.embed(["Pflegefachperson gesucht"]);
+const stored = v.truncate(256).convert("int8");      // same bytes as the Rust crate
+const score = v.cosine(stored);                      // throws for foreign vectors
+```
+
+## Vectors, provenance, compatibility
+
+A `Vector` is `Provenance` plus data. Provenance:
+
+| Field | Meaning |
+| --- | --- |
+| `model` | canonical model id, same on every backend: `google/embeddinggemma-2` |
+| `backend` | `cloudflare`, `onnx-q4`, `transformers.js-q4`, ... |
+| `backend_model` | the backend's own id where it differs: `@cf/google/embeddinggemma-2` |
+| `prompt` | preprocessing: id of the task prefix applied (`none`, `search_query`, `document`, ...) |
+| `dims` | width after any truncation |
+| `format` | `f32`, `f16`, `int8` |
+
+**Two vectors may be compared when** they have the same `model`; their
+`prompt`s are equal or form the asymmetric query/document pair; and both widths
+are Matryoshka widths of that model. Backend, backend model id and format do
+not matter: the wider vector is cut to the narrower width and renormalised, and
+f16/int8 are dequantised to f32. Anything else is refused with an error naming
+the reason. Callers check provenance, never the width: a 256-wide vector from
+another model has the right width and is still refused.
+
+Matryoshka truncation keeps the leading `d` values and renormalises to unit
+length; `d` must be one of the model's widths (768, 512, 256, 128).
+
+### Byte layouts (little-endian)
+
+Payload of one vector, `n` = dimensions:
+
+| Format | Bytes | Layout |
+| --- | --- | --- |
+| `f32` | `4n` | IEEE 754 binary32 |
+| `f16` | `2n` | IEEE 754 binary16 |
+| `int8` | `4 + n` | `scale` (binary32), then `n` signed bytes `q`; value = `q * scale` |
+
+int8 quantisation is symmetric per vector: `scale = max|x| / 127`,
+`q = round(x / scale)` with halves rounded away from zero, clamped to
+`[-127, 127]` (`-128` is never produced). An all-zero vector has `scale = 0`.
+A 256-wide int8 vector is 260 bytes, a 768-wide f32 vector 3,072.
+
+A `.cmbv` file holds many vectors of one provenance:
+
+```
+0   4  magic "CMBV"
+4   1  version = 1
+5   3  zero
+8   4  u32  H = byte length of the header JSON
+12  H  UTF-8 JSON {"provenance": {model, backend, backend_model?, prompt, dims, format}, "count": N}
+12+H   N payloads back to back, each Format::payload_len(dims) bytes
+```
+
+The Rust and JS implementations produce identical bytes; `fixtures/golden/*.cmbv`
+pin this and both test suites assert it.
+
+## Model preset and prompts
+
+`EMBEDDING_GEMMA_2`: id `google/embeddinggemma-2`, 768 dimensions, Matryoshka
+`[768, 512, 256, 128]`, 8,192 tokens, Workers AI id `@cf/google/embeddinggemma-2`.
+
+**Our default is no prefix** (`Prompt::None`). The model card prescribes task
+prefixes and says omitting them "still works but reduces precision". They are
+available as `Prompt` and are recorded in provenance, so prefixed and
+unprefixed vectors cannot be mixed by accident:
+
+| `Prompt` | Prefix |
+| --- | --- |
+| `SearchQuery` | `task: search result \| query: ` |
+| `QuestionAnswering` | `task: question answering \| query: ` |
+| `FactChecking` | `task: fact checking \| query: ` |
+| `CodeRetrieval` | `task: code retrieval \| query: ` |
+| `Classification` | `task: classification \| query: ` |
+| `Clustering` | `task: clustering \| query: ` |
+| `SentenceSimilarity` | `task: sentence similarity \| query: ` |
+| `Document` | `title: none \| text: ` |
+
+Asymmetric retrieval: queries with a query-side prefix, corpus items with
+`Document` (for a titled document use `Prompt::titled_document(title, text)`
+with `Prompt::None`). Symmetric tasks: the same prefix on every input.
+
+## Backends
+
+### Cloudflare Workers AI
+
+`POST https://api.cloudflare.com/client/v4/accounts/<account>/ai/run/@cf/google/embeddinggemma-2`,
+Bearer token, body `{"input": [texts...]}` (`{"text": ...}` is rejected with
+code 5006), answer `result.data[i].embedding`. The `cf-ai-neurons` response
+header is the exact cost of the call; it is returned as `Embedded::cost` (sum
+over the requests of one call). 8 texts of about 1,500 characters cost about
+0.36 Neurons. `@cf/google/embeddinggemma-300m` was deprecated on 2026-11-20.
+
+Cost hook: implement `cmbd::Meter` (`reserve(estimate)`, `commit(estimate,
+actual)`, `release(estimate)`) over your ledger. Per request the backend
+reserves an estimate (0.03 Neurons per 1,000 characters, configurable), commits
+the metered value, or releases on failure; `reserve` may refuse with
+`Error::Denied` before any request is made. cmbd depends on no ledger.
+Requests carry at most 32 texts (configurable). The crate is tested against a
+local mock (`crates/cmbd-cloudflare/tests/mock.rs`); no test spends Neurons.
+
+### Local ONNX (`cmbd-local`)
+
+Runs `onnx-community/embeddinggemma-2-ONNX` (Apache-2.0 conversion of the
+official checkpoint) on ONNX Runtime, CPU. Builds: `Fp32`, `Fp16`, `Q8`, `Q4`,
+`Q4F16`. `LocalEmbedder::download(cache, variant, threads)` fetches the files
+(size-checked, atomic rename) on first use; `from_dir` opens an existing copy.
+`ort` is built with `download-binaries` (a static ONNX Runtime fetched at
+build time); only one ONNX Runtime environment exists per process.
+
+Why ONNX Runtime and not the alternatives:
+
+* **candle** has no EmbeddingGemma 2 model (`candle-transformers` offers
+  gemma/gemma2/gemma3/gemma4 but not this architecture, which adds modality
+  front-ends and its own pooling), and no 4-bit path for it. Porting it would
+  be a project of its own. Not benchmarked.
+* **llama.cpp / GGUF** (`ggml-org/embeddinggemma-2-GGUF`, Q8_0 310 MB) and the
+  **LiteRT-LM** build (`litert-community`, 165 MB) are C++/mobile runtimes
+  without a maintained Rust binding that we want to depend on. Not benchmarked
+  here.
+* **ONNX Runtime** runs the published quantised builds as they are, is the
+  same engine the browser package uses (so one set of weights, one
+  fidelity story), and its q4 build matches the fp32 reference to cosine 0.985.
+
+Default build: **q4** (207 MB download). It is as fast as fp32 on CPU here, 5x
+smaller and still passes the suite. Take **q8** when fidelity matters more than
+download size: cosine 0.9999 against full precision, top-10 overlap 0.996.
+
+### Browser and Node (`packages/cmbd-web`)
+
+transformers.js 4.3.2 (`EmbeddingGemma2Model`). `createEmbedder()` picks WebGPU
+when `navigator.gpu` exists, otherwise WASM in a browser and native
+onnxruntime in Node. The checkpoint also contains vision and audio encoders;
+the package nulls their config so only the text model (the file you need) is
+fetched.
+
+What works where (measured, onnxruntime-web 1.31 as bundled by transformers.js 4.3.2):
+
+| Build | Download | Node native (`cpu`) | WASM (onnxruntime-web) | WebGPU |
+| --- | --- | --- | --- | --- |
+| `q4` | 207 MB | passes the suite | **fails**: `GatherBlockQuantized` has no WASM kernel | not verified (see below) |
+| `q8` | 346 MB | passes | **fails**: same op | not verified |
+| `q4f16` | 190 MB | passes | **fails**: same op | kernel exists, needs `shader-f16` (see below) |
+| `fp16` | 575 MB | passes | **works**, cos 1.0000 | needs `shader-f16` |
+| `fp32` | 1.12 GB | passes | not run (too large to be useful in a page) | not run |
+
+So the WASM fallback today means the **fp16 build, a 575 MB download**; the
+WebGPU path should use `q4f16` (the default there, 190 MB). That is the cost of
+the fallback and the reason to prefer native or server embedding where a page
+does not need to embed locally. WebGPU could not be verified for lack of a real
+GPU in the build environment (CPU only by instruction): in headless Chromium
+the only WebGPU adapter is SwiftShader, which lacks `shader-f16`; `q4f16`
+loads there and fails exactly at that feature check, the `q4` WebGPU run did not
+finish within the emulation budget. Run `packages/cmbd-web/test/browser.mjs`
+on a machine with a GPU to close this.
+
+A Rust-to-wasm path (candle) is not competitive: candle lacks the model (see
+above), so there is nothing to compile.
+
+## Conformance
+
+`fixtures/texts.json` holds 50 original job-ad-style texts: twelve roles, each
+in German, French, Italian and English (so every text has three translations
+as true neighbours), plus two further English texts. No real people or
+companies.
+
+`fixtures/reference/embeddinggemma-2.fp32.cmbv` is the reference: the
+full-precision `model.onnx` run with onnxruntime on CPU (`tools/reference.py`),
+no prompt, 768 f32. Every backend embeds the 50 texts once and is compared
+text by text:
+
+* cosine between the backend's vector and the reference vector (mean, min);
+* top-10 neighbour overlap: the fraction of a text's ten nearest other texts
+  (cosine) that are also among the reference's ten nearest.
+
+Measured (this repo, 2026-11-20) and the thresholds the tests enforce:
+
+| Build | cos mean | cos min | overlap mean | overlap min | enforced (cos min / cos mean / overlap mean / overlap min) |
+| --- | --- | --- | --- | --- | --- |
+| fp32 (Rust ort vs reference) | 1.00000 | 1.00000 | 1.000 | 1.0 | 0.9999 / 0.9999 / 0.999 / 0.99 |
+| fp16 | 1.00000 | 1.00000 | 1.000 | 1.0 | same as fp32 |
+| q8 | 0.99994 | 0.99990 | 0.996 | 0.9 | 0.998 / 0.999 / 0.97 / 0.8 |
+| q4 | 0.98514 | 0.97954 | 0.922 | 0.8 | 0.97 / 0.98 / 0.88 / 0.7 |
+| q4f16 | 0.98516 | 0.97975 | 0.918 | 0.8 | same as q4 |
+| transformers.js q4, Node native | 0.98514 | 0.97954 | 0.922 | 0.8 | same as q4 |
+
+Thresholds sit a little below the measurement so drift is caught but noise is
+not. Fifty texts is a small sample: the overlap thresholds guard against gross
+regressions, they are not a quality claim. Further checks: batching does not
+change vectors (cos > 0.9999), translations find each other (48/50 texts have
+at least two of their other-language versions among the top-5 neighbours), the
+byte-exact golden files, and the Cloudflare request/cost/hook behaviour against
+a mock.
+
+Run it:
+
+```sh
+cargo test                               # unit, mock, golden, conformance on q4 (downloads 207 MB once)
+CMBD_VARIANTS=q4,q8 cargo test -p cmbd-conformance --test local
+cd packages/cmbd-web && npm ci && node --test test/vector.test.js   # JS arithmetic == Rust bytes
+CMBD_WEB_MODELS=<dir> node --test test/embed.test.js                # JS backend vs reference
+cargo run --release -p cmbd-conformance --bin cmbd-bench -- compare my.cmbv     # any backend's .cmbv vs reference
+```
+
+`CMBD_MODEL_CACHE` sets the model directory (default `~/.cache/cmbd`).
+
+### Manual step: Cloudflare against the reference
+
+No recorded Workers AI reference exists, so the Cloudflare comparison needs a
+token and spends a little (well under 1 Neuron for the 50 texts, about 20,000 characters):
+
+```sh
+CF_ACCOUNT_ID=... CF_API_TOKEN=... cargo run --release -p cmbd-conformance --bin cmbd-bench -- cloudflare cf.cmbv
+```
+
+It prints the metered cost and the same agreement figures against the local
+full-precision reference and writes `cf.cmbv`. Expect cosine near 1.0 if
+Workers AI serves the same weights at full precision; record the result here
+once it has been run. An earlier partial comparison (q4f16 against recorded
+Workers AI vectors) gave mean cosine 0.983 with no prefix and 0.849 with the
+`Document` prefix, so Workers AI appears to embed unprefixed text, which is
+why `none` is our default.
+
+## Measurements
+
+Host: shared 32-thread x86-64 server, load average about 20 during the runs,
+so absolute numbers are pessimistic and noisy (median of 25 runs for a short
+text, 9 for a long one; min is within a few percent of the median). Timings are
+for one text per call, warm page cache. Short query: 12 tokens ("part time
+nurse job near Zurich with flexible weekend hours"). Long text: 403 tokens
+(concatenated fixtures). Tool: `cmbd-bench speed`.
+
+### Size on disk (first-run download, text model + tokenizer)
+
+| Build | Bytes | |
+| --- | --- | --- |
+| fp32 | 1,116,762,171 | 1.12 GB |
+| fp16 | 574,681,410 | 575 MB |
+| q8 (`model_quantized`) | 346,390,603 | 346 MB |
+| q4 | 206,690,052 | 207 MB |
+| q4f16 | 189,528,272 | 190 MB |
+
+The tokenizer alone is 32 MB (262k-entry vocabulary). Vision and audio encoders
+are not downloaded.
+
+### Rust, ONNX Runtime, CPU
+
+| Build | Load | Short, 1 thread | Short, 4 threads | 403 tokens, 1 thread | 403 tokens, 4 threads |
+| --- | --- | --- | --- | --- | --- |
+| q4 | 0.74 s | 50 ms | 19 ms | 1,079 ms | 386 ms |
+| q4f16 | 0.94 s | 55 ms | 21 ms | 1,200 ms | 458 ms |
+| q8 | 0.77 s | 332 ms | 118 ms | 1,425 ms | 500 ms |
+| fp16 | 0.89 s | 83 ms | 43 ms | 1,219 ms | 493 ms |
+| fp32 | 0.91 s | 38 ms | 21 ms | 1,093 ms | 387 ms |
+
+On CPU the quantised builds buy download size, not speed: fp32 is as fast as q4.
+q8 is slow on short inputs (a dynamic-quantisation path that dominates when
+there is little work); it catches up on long texts. Load time is warm (files in
+the page cache); a cold first load additionally reads the file once.
+
+### JavaScript, Node
+
+| Runtime | Build | Load | Short | 403 tokens |
+| --- | --- | --- | --- | --- |
+| native onnxruntime-node 1.30 (`cpu`), default threads | q4 | 1.97 s | 19 ms | 261 ms |
+| native onnxruntime-node | q8 | 2.07 s | 72 ms | 393 ms |
+| onnxruntime-web WASM, 1 thread | fp16 | 5.05 s | 135 ms | 4,632 ms |
+
+WASM with several threads needs cross-origin isolation in a browser and did not
+start under Node; only the single-thread figure exists. WASM is 4x slower than
+native single-threaded on long texts (fp16 in WASM against q4 native at 1,079 ms).
+A real browser engine (headless Chromium, WASM, fp16, 5 texts) reproduces the
+reference at cosine 0.9999997; its timings under emulation are meaningless and
+not reported.
+
+### Shrinking cost
+
+Top-10 neighbour overlap between the 768-wide f32 reference and a shrunk copy
+of the same reference vectors (`cmbd-bench shrink`; truncation plus
+renormalisation, then optional int8), same 50 texts:
+
+| Stored form | Bytes per vector | Overlap mean | Overlap min | Cosine to original (int8 error) |
+| --- | --- | --- | --- | --- |
+| 768 f32 | 3,072 | 1.000 | 1.0 | 1 |
+| 512 f32 | 2,048 | 0.942 | 0.8 | 1 |
+| 256 f32 | 1,024 | 0.896 | 0.7 | 1 |
+| 256 int8 | 260 | 0.894 | 0.6 | 0.99984 |
+| 128 f32 | 512 | 0.818 | 0.4 | 1 |
+| 128 int8 | 132 | 0.818 | 0.4 | 0.99989 |
+
+int8 costs almost nothing on top of the truncation (overlap 0.894 against 0.896
+at 256, identical at 128), and shrinks 4x. Truncation is the real price:
+256 loses about a tenth of the top-10, 128 about a fifth. With a 50-text corpus
+the neighbours are mostly the three translations plus related roles, so these
+figures say how much of the ranking survives, not how retrieval quality changes
+on your corpus; the model card's benchmark table says 256 is "close to
+lossless" and 128 "degrades" on its tasks.
+
+## CI
+
+`.forgejo/workflows/*.yml` are generated by `ccid render` from `.ci/ccid.toml`,
+like the sibling repositories. `.ci/verify.sh` runs the first-party check,
+rustfmt, clippy `-D warnings`, `cargo test --locked` (which includes the Cloudflare
+mock, the golden files and the conformance suite on the local backend with the
+q4 model cached in `~/.cache/cmbd` on the runner) and the JS arithmetic test.
+It runs on pushes to `main` and on pull requests. The model-backed JS conformance and the
+browser test are manual (they need the model and a browser).
+
+## Regenerating fixtures
+
+`python3 tools/make_fixtures.py` rewrites `texts.json`. `tools/reference.py`
+(onnxruntime, tokenizers, numpy) records the reference from the fp32 model;
+`CMBD_BLESS=1 cargo test -p cmbd-conformance --test golden` rewrites the golden
+files. Changing any of them is a deliberate, reviewed act: they define what
+"conformant" means.

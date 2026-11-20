@@ -1,0 +1,252 @@
+[
+ {
+  "id": "nurse-de",
+  "lang": "de",
+  "text": "Für unsere medizinische Abteilung suchen wir eine diplomierte Pflegefachperson. Sie betreuen erwachsene Patientinnen und Patienten, richten Medikamente, dokumentieren Behandlungen und arbeiten eng mit Ärzten und Angehörigen zusammen. Schichtdienst inklusive einzelner Wochenenden. Wir bieten ein unterstützendes Team, bezahlte Weiterbildung und eine Pensionskasse."
+ },
+ {
+  "id": "nurse-fr",
+  "lang": "fr",
+  "text": "Pour notre service de médecine, nous recherchons une infirmière diplômée ou un infirmier diplômé. Vous prenez en charge des patients adultes, préparez les médicaments, documentez les soins et collaborez étroitement avec les médecins et les proches. Travail par équipes, y compris quelques week-ends. Nous offrons une équipe solidaire, une formation payée et une caisse de pension."
+ },
+ {
+  "id": "nurse-it",
+  "lang": "it",
+  "text": "Per il nostro reparto di medicina cerchiamo un infermiere diplomato o un'infermiera diplomata. Si occuperà di pazienti adulti, preparerà i farmaci, documenterà i trattamenti e collaborerà strettamente con i medici e i familiari. Lavoro a turni, compresi alcuni fine settimana. Offriamo un team di supporto, formazione pagata e una cassa pensione."
+ },
+ {
+  "id": "nurse-en",
+  "lang": "en",
+  "text": "We are looking for a registered nurse for our medical ward. You care for adult patients, prepare medication, document treatments and work closely with doctors and relatives. Shift work including some weekends. We offer a supportive team, paid training and a pension plan."
+ },
+ {
+  "id": "electrician-de",
+  "lang": "de",
+  "text": "Gesucht wird ein Elektroinstallateur für Installationen in Wohn- und Geschäftshäusern. Sie lesen Pläne, ziehen Kabel, montieren Schaltanlagen, prüfen Stromkreise und schreiben das Kontrollprotokoll. Vorausgesetzt werden eine abgeschlossene Lehre und der Führerausweis. Wir sind ein Familienbetrieb mit moderner Fahrzeugflotte und vier Weiterbildungstagen pro Jahr."
+ },
+ {
+  "id": "electrician-fr",
+  "lang": "fr",
+  "text": "Nous cherchons un électricien pour des installations dans des immeubles d'habitation et commerciaux. Vous lisez les plans, tirez les câbles, montez les tableaux électriques, contrôlez les circuits et rédigez le rapport de contrôle. Un apprentissage terminé et un permis de conduire sont exigés. Entreprise familiale avec une flotte de véhicules moderne et quatre jours de formation par an."
+ },
+ {
+  "id": "electrician-it",
+  "lang": "it",
+  "text": "Cercasi elettricista per impianti in edifici residenziali e commerciali. Legge i piani, posa i cavi, monta i quadri elettrici, collauda i circuiti e redige il rapporto di controllo. Sono richiesti un apprendistato concluso e la patente di guida. Siamo un'azienda familiare con un parco veicoli moderno e quattro giorni di formazione all'anno."
+ },
+ {
+  "id": "electrician-en",
+  "lang": "en",
+  "text": "Electrician wanted for installations in residential and commercial buildings. You read plans, pull cables, mount switchgear, test circuits and write the inspection report. A completed apprenticeship and a driving licence are required. Our company is a family business with a modern van fleet and a four-day training budget per year."
+ },
+ {
+  "id": "backend-de",
+  "lang": "de",
+  "text": "Als Backend-Softwareentwickler gestalten und betreiben Sie Webdienste in Rust und Go, prüfen Code und verbessern die Zuverlässigkeit unserer Datenbankschicht. Sie bringen mehrjährige Erfahrung mit PostgreSQL, Message-Queues und automatisierten Tests mit. Homeoffice innerhalb Europas ist möglich; zwei Teamtage pro Quartal im Büro."
+ },
+ {
+  "id": "backend-fr",
+  "lang": "fr",
+  "text": "En tant que développeuse ou développeur backend, vous concevez et exploitez des services web en Rust et en Go, relisez le code et améliorez la fiabilité de notre couche de base de données. Vous avez plusieurs années d'expérience avec PostgreSQL, les files de messages et les tests automatisés. Télétravail possible en Europe; deux journées d'équipe par trimestre au bureau."
+ },
+ {
+  "id": "backend-it",
+  "lang": "it",
+  "text": "Come sviluppatore backend progetta e gestisce servizi web in Rust e Go, rivede il codice e migliora l'affidabilità del nostro livello di database. Ha alcuni anni di esperienza con PostgreSQL, code di messaggi e test automatizzati. Lavoro da remoto possibile in Europa; due giornate di team per trimestre in ufficio."
+ },
+ {
+  "id": "backend-en",
+  "lang": "en",
+  "text": "As a backend software engineer you design and run web services in Rust and Go, review code, and improve the reliability of our database layer. You have several years of experience with PostgreSQL, message queues and automated testing. Remote work is possible within Europe; two team days per quarter in the office."
+ },
+ {
+  "id": "accountant-de",
+  "lang": "de",
+  "text": "Unsere Treuhandfirma stellt eine Buchhalterin oder einen Buchhalter mit eidgenössischem Fachausweis ein. Sie führen die Buchhaltung für kleine und mittlere Unternehmen, erstellen Mehrwertsteuerabrechnungen und Jahresabschlüsse und beraten Inhaber bei Steuerfragen. Gute Englischkenntnisse und sichere Excel-Kenntnisse werden erwartet. Flexible Arbeitszeiten und ein Jahresbonus."
+ },
+ {
+  "id": "accountant-fr",
+  "lang": "fr",
+  "text": "Notre fiduciaire engage un comptable ou une comptable avec brevet fédéral. Vous tenez la comptabilité de petites et moyennes entreprises, établissez les décomptes de TVA et les bouclements annuels et conseillez les propriétaires sur les questions fiscales. De bonnes connaissances d'anglais et d'Excel sont attendues. Horaires flexibles et prime annuelle."
+ },
+ {
+  "id": "accountant-it",
+  "lang": "it",
+  "text": "La nostra fiduciaria assume un contabile con attestato professionale federale. Tiene la contabilità di piccole e medie imprese, prepara i conteggi IVA e i bilanci annuali e consiglia i titolari su questioni fiscali. Sono attese buone conoscenze di inglese ed Excel. Orari flessibili e un bonus annuale."
+ },
+ {
+  "id": "accountant-en",
+  "lang": "en",
+  "text": "Our fiduciary firm is hiring an accountant with a federal diploma. You keep the books for small and medium companies, prepare VAT returns and annual statements, and advise owners on tax questions. Fluent English and good Excel skills are expected. Flexible working hours and an annual bonus."
+ },
+ {
+  "id": "bakery-de",
+  "lang": "de",
+  "text": "Verkäuferin oder Verkäufer für unsere Dorfbäckerei, Frühschicht ab 5.30 Uhr. Sie bedienen Kundschaft, richten Brot und Gebäck an, bedienen die Kasse und halten den Laden sauber. Freundliches Auftreten und Zuverlässigkeit zählen mehr als Erfahrung; wir bilden Sie intern ein. Teilzeit von 60 bis 80 Prozent möglich."
+ },
+ {
+  "id": "bakery-fr",
+  "lang": "fr",
+  "text": "Vendeuse ou vendeur pour notre boulangerie de village, service du matin dès 5 h 30. Vous servez la clientèle, présentez le pain et les viennoiseries, tenez la caisse et gardez le magasin propre. Un comportement aimable et la fiabilité comptent plus que l'expérience; nous vous formons sur place. Temps partiel de 60 à 80 pour cent possible."
+ },
+ {
+  "id": "bakery-it",
+  "lang": "it",
+  "text": "Addetta o addetto alla vendita per il nostro panificio di paese, turno del mattino dalle 5.30. Serve i clienti, dispone pane e dolci, gestisce la cassa e mantiene pulito il negozio. Contano più la cordialità e l'affidabilità dell'esperienza; la formiamo sul posto. Possibile tempo parziale dal 60 all'80 per cento."
+ },
+ {
+  "id": "bakery-en",
+  "lang": "en",
+  "text": "Sales assistant for our village bakery, early shift from 5:30. You serve customers, arrange bread and pastries, handle the till and keep the shop clean. Friendly manner and reliability matter more than experience; we train you on the job. Part-time of 60 to 80 percent possible."
+ },
+ {
+  "id": "driver-de",
+  "lang": "de",
+  "text": "Lastwagenchauffeur für die regionale Verteilung von Lebensmitteln und Getränken. Sie laden und sichern die Ware, fahren ein 26-Tonnen-Fahrzeug auf festen Touren, erfassen die Fahrzeiten und übergeben die Lieferungen an die Kunden. Führerausweis Kategorie C und Chauffeurzulassung sind erforderlich. Jeden Abend zu Hause."
+ },
+ {
+  "id": "driver-fr",
+  "lang": "fr",
+  "text": "Chauffeur-livreur poids lourd pour la distribution régionale de denrées alimentaires et de boissons. Vous chargez et arrimez la marchandise, conduisez un véhicule de 26 tonnes sur des tournées fixes, enregistrez les temps de conduite et remettez les livraisons aux clients. Permis de catégorie C et certificat de capacité requis. Retour chaque soir."
+ },
+ {
+  "id": "driver-it",
+  "lang": "it",
+  "text": "Autista di camion per la distribuzione regionale di alimenti e bevande. Carica e assicura la merce, guida un veicolo da 26 tonnellate su giri fissi, registra i tempi di guida e consegna la merce ai clienti. Sono richiesti la patente di categoria C e la carta di qualificazione del conducente. Rientro ogni sera."
+ },
+ {
+  "id": "driver-en",
+  "lang": "en",
+  "text": "Truck driver for regional distribution of food and beverages. You load and secure the cargo, drive a 26-tonne vehicle on fixed routes, record driving times and hand over deliveries to customers. Category C licence and a driver qualification card are required. Home every evening."
+ },
+ {
+  "id": "teacher-de",
+  "lang": "de",
+  "text": "Die Primarschule sucht eine Klassenlehrperson für die 3. und 4. Klasse. Sie planen den Unterricht in allen Kernfächern, beurteilen die Schülerinnen und Schüler, pflegen den Kontakt zu den Eltern und beteiligen sich an Schulprojekten. Ein anerkanntes Lehrdiplom ist Voraussetzung. Kleine Klassen, ein modernes Schulhaus und ein eingespieltes Team."
+ },
+ {
+  "id": "teacher-fr",
+  "lang": "fr",
+  "text": "L'école primaire cherche un enseignant ou une enseignante titulaire pour les 5e et 6e années. Vous planifiez les cours dans toutes les branches principales, évaluez les élèves, entretenez le contact avec les parents et participez aux projets d'école. Un diplôme d'enseignement reconnu est requis. Petites classes, bâtiment moderne et équipe soudée."
+ },
+ {
+  "id": "teacher-it",
+  "lang": "it",
+  "text": "La scuola elementare cerca un docente titolare per la terza e la quarta classe. Pianifica le lezioni in tutte le materie principali, valuta gli allievi, mantiene i contatti con i genitori e partecipa ai progetti della scuola. È richiesto un diploma di insegnamento riconosciuto. Classi piccole, edificio moderno e un team affiatato."
+ },
+ {
+  "id": "teacher-en",
+  "lang": "en",
+  "text": "The primary school seeks a class teacher for grades 3 and 4. You plan lessons in all core subjects, assess pupils, keep in touch with parents and take part in school projects. A recognised teaching diploma is required. Small classes, a modern building and a close-knit staff room."
+ },
+ {
+  "id": "chef-de",
+  "lang": "de",
+  "text": "Unser Restaurant am See sucht einen Chef de Partie für die warme Küche. Sie bereiten Saucen, Fisch- und Fleischgerichte zu, halten Ihren Posten sauber, beachten die Hygienevorschriften und helfen bei der Planung der saisonalen Karte. Zwei Jahre Küchenerfahrung, Abend- und Wochenendarbeit, geteilte Dienste werden vermieden. Personalverpflegung und Unterkunft möglich."
+ },
+ {
+  "id": "chef-fr",
+  "lang": "fr",
+  "text": "Notre restaurant au bord du lac cherche un chef de partie pour la cuisine chaude. Vous préparez les sauces, les plats de poisson et de viande, gardez votre poste propre, respectez les règles d'hygiène et aidez à planifier la carte de saison. Deux ans d'expérience en cuisine, travail le soir et le week-end, services coupés évités. Repas du personnel et logement possibles."
+ },
+ {
+  "id": "chef-it",
+  "lang": "it",
+  "text": "Il nostro ristorante sul lago cerca uno chef de partie per la cucina calda. Prepara salse, piatti di pesce e di carne, tiene in ordine la propria postazione, rispetta le norme igieniche e aiuta a pianificare il menu stagionale. Due anni di esperienza in cucina, lavoro serale e nei fine settimana, evitiamo i turni spezzati. Pasti del personale e alloggio disponibili."
+ },
+ {
+  "id": "chef-en",
+  "lang": "en",
+  "text": "Our restaurant by the lake needs a chef de partie for the hot kitchen. You prepare sauces, fish and meat dishes, keep your station tidy, follow hygiene rules and help plan the seasonal menu. Two years of kitchen experience, evening and weekend work, split shifts avoided. Staff meals and accommodation available."
+ },
+ {
+  "id": "analyst-de",
+  "lang": "de",
+  "text": "Datenanalystin oder Datenanalyst für die Verkaufsabteilung. Sie erstellen Dashboards, bereinigen und verknüpfen Daten aus mehreren Systemen, führen statistische Analysen durch und erklären die Ergebnisse nichttechnischen Kollegen. Erfahrung mit SQL und Python ist erforderlich, Kenntnisse in Prognosemodellen sind ein Plus. Hybrides Arbeiten und ein grosszügiges Weiterbildungsbudget."
+ },
+ {
+  "id": "analyst-fr",
+  "lang": "fr",
+  "text": "Analyste de données pour le département des ventes. Vous créez des tableaux de bord, nettoyez et reliez des données de plusieurs systèmes, réalisez des analyses statistiques et expliquez les résultats à des collègues non techniques. Une expérience de SQL et de Python est exigée, des connaissances en prévision sont un atout. Travail hybride et généreux budget de formation."
+ },
+ {
+  "id": "analyst-it",
+  "lang": "it",
+  "text": "Analista di dati per il reparto vendite. Crea dashboard, pulisce e collega dati provenienti da più sistemi, esegue analisi statistiche e spiega i risultati ai colleghi non tecnici. Sono richieste esperienza con SQL e Python; conoscenze di previsione sono un vantaggio. Lavoro ibrido e un generoso budget per la formazione."
+ },
+ {
+  "id": "analyst-en",
+  "lang": "en",
+  "text": "Data analyst for the sales department. You build dashboards, clean and join data from several systems, run statistical analyses and explain the findings to non-technical colleagues. Experience with SQL and Python is required, knowledge of forecasting is a plus. Hybrid work and a generous learning budget."
+ },
+ {
+  "id": "logistics-de",
+  "lang": "de",
+  "text": "Lagermitarbeiter für unser Distributionszentrum. Sie kommissionieren und verpacken Bestellungen, bedienen den Gabelstapler, erfassen den Wareneingang und kontrollieren die Lagerbestände. Körperlich belastbar, sorgfältig und pünktlich. Ein Staplerausweis ist von Vorteil, sonst bezahlen wir den Kurs. Dreischichtbetrieb mit Nachtzuschlag."
+ },
+ {
+  "id": "logistics-fr",
+  "lang": "fr",
+  "text": "Employé de logistique pour notre centre de distribution. Vous préparez et emballez les commandes, conduisez un chariot élévateur, enregistrez les marchandises entrantes et contrôlez les stocks. Résistance physique, soin et ponctualité. Le permis de cariste est un atout, sinon nous payons le cours. Système de trois équipes avec indemnité de nuit."
+ },
+ {
+  "id": "logistics-it",
+  "lang": "it",
+  "text": "Addetto al magazzino per il nostro centro di distribuzione. Prepara e imballa gli ordini, guida il carrello elevatore, registra le merci in entrata e controlla le scorte. Resistenza fisica, precisione e puntualità. La patente per il carrello elevatore è un vantaggio, altrimenti paghiamo noi il corso. Sistema a tre turni con indennità notturna."
+ },
+ {
+  "id": "logistics-en",
+  "lang": "en",
+  "text": "Warehouse operative for our distribution centre. You pick and pack orders, operate a forklift, scan incoming goods and check stock levels. Physically fit, careful and punctual. Forklift licence is an advantage, otherwise we pay for the course. Three-shift system with night allowance."
+ },
+ {
+  "id": "reception-de",
+  "lang": "de",
+  "text": "Receptionistin oder Receptionist für ein Vier-Sterne-Stadthotel. Sie empfangen Gäste, bearbeiten Reservationen und Rechnungen, beantworten Fragen zur Region und lösen kleine Probleme rasch. Sehr gute Deutsch- und Englischkenntnisse, eine dritte Sprache ist willkommen. Wechselnde Dienste, jedes zweite Wochenende frei."
+ },
+ {
+  "id": "reception-fr",
+  "lang": "fr",
+  "text": "Réceptionniste d'hôtel pour un hôtel urbain quatre étoiles. Vous accueillez les clients, traitez les réservations et les factures, répondez aux questions sur la région et résolvez rapidement les petits problèmes. Très bon allemand et anglais, une troisième langue est bienvenue. Horaires alternés, un week-end sur deux libre."
+ },
+ {
+  "id": "reception-it",
+  "lang": "it",
+  "text": "Receptionist per un hotel cittadino a quattro stelle. Accoglie gli ospiti, gestisce prenotazioni e fatture, risponde alle domande sulla regione e risolve rapidamente piccoli problemi. Ottimo tedesco e inglese, una terza lingua è gradita. Turni a rotazione, un fine settimana su due libero."
+ },
+ {
+  "id": "reception-en",
+  "lang": "en",
+  "text": "Hotel receptionist for a four-star city hotel. You welcome guests, handle reservations and invoices, answer questions about the region and solve small problems quickly. Very good German and English, a third language is welcome. Rotating shifts, one weekend in two off."
+ },
+ {
+  "id": "mechanical-de",
+  "lang": "de",
+  "text": "Maschineningenieur für die Produktentwicklung von Verpackungsmaschinen. Sie konstruieren Baugruppen in 3D-CAD, berechnen Belastungen, koordinieren Prototypen mit der Werkstatt und unterstützen die Inbetriebnahme bei Kunden. Ein Hochschulabschluss und drei Jahre Erfahrung werden erwartet. Gelegentliche Auslandreisen."
+ },
+ {
+  "id": "mechanical-fr",
+  "lang": "fr",
+  "text": "Ingénieur ou ingénieure en mécanique pour le développement de machines d'emballage. Vous concevez des sous-ensembles en CAO 3D, calculez les charges, coordonnez les prototypes avec l'atelier et soutenez la mise en service chez les clients. Un diplôme universitaire et trois ans d'expérience sont attendus. Voyages occasionnels à l'étranger."
+ },
+ {
+  "id": "mechanical-it",
+  "lang": "it",
+  "text": "Ingegnere meccanico per lo sviluppo di macchine per imballaggio. Progetta gruppi costruttivi in CAD 3D, calcola i carichi, coordina i prototipi con l'officina e supporta la messa in servizio presso i clienti. Sono attesi una laurea e tre anni di esperienza. Occasionali viaggi all'estero."
+ },
+ {
+  "id": "mechanical-en",
+  "lang": "en",
+  "text": "Mechanical engineer for product development of packaging machines. You design assemblies in 3D CAD, calculate loads, coordinate prototypes with the workshop and support commissioning at customer sites. A university degree and three years of experience are expected. Occasional travel abroad."
+ },
+ {
+  "id": "plumber-en",
+  "lang": "en",
+  "text": "Plumber for repair and renovation jobs in apartment buildings. You fit pipes, replace boilers and taps, find leaks and advise tenants. Apprenticeship completed, valid driving licence, own basic tools preferred. Permanent contract and a company car for work trips."
+ },
+ {
+  "id": "socialworker-en",
+  "lang": "en",
+  "text": "Social worker for a youth counselling centre. You advise young people and families, run group sessions, coordinate with schools and authorities and keep confidential case notes. A degree in social work and experience with crisis situations are required. Part-time of 70 percent."
+ }
+]

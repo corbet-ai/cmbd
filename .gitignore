@@ -1,0 +1,6 @@
+target/
+*.swp
+dependency-metadata.json
+__pycache__/
+/result
+node_modules/

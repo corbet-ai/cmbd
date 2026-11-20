@@ -1,0 +1,14 @@
+{
+  "name": "@corbet-libre/cmbd-web",
+  "version": "0.0.0",
+  "description": "cmbd in the browser: EmbeddingGemma 2 on transformers.js (WebGPU with a WASM fallback), same Vector provenance as the Rust crates",
+  "license": "LGPL-3.0-only WITH LGPL-3.0-linking-exception",
+  "type": "module",
+  "private": true,
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "files": ["src"],
+  "repository": "https://git.corbet.ch/corbet-libre/cmbd.git",
+  "scripts": { "test": "node --test test/" },
+  "dependencies": { "@huggingface/transformers": "4.3.2" }
+}

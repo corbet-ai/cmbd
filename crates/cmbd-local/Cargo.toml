@@ -1,0 +1,20 @@
+[package]
+name = "cmbd-local"
+description = "cmbd backend: EmbeddingGemma 2 on ONNX Runtime, CPU, for servers and desktops"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["download"]
+# First-run model download from Hugging Face (ureq + rustls).
+download = ["dep:ureq"]
+
+[dependencies]
+cmbd.workspace = true
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"] }
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }

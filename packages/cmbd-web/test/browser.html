@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cmbd-web browser conformance</title>
+<pre id="out">pending</pre>
+<script type="module">
+// Served by test/browser.mjs. Query: ?dtype=q4f16&device=webgpu|wasm&n=50
+// Runs the package in a real browser engine and reports agreement with the
+// recorded reference as JSON in #out.
+import * as T from "/pkg/node_modules/@huggingface/transformers/dist/transformers.min.js";
+import { createEmbedder, readSet } from "/pkg/src/index.js";
+
+const q = new URLSearchParams(location.search);
+const out = (o) => (document.getElementById("out").textContent = JSON.stringify(o));
+try {
+  const dtype = q.get("dtype") ?? "q4f16", device = q.get("device") ?? "wasm", n = Number(q.get("n") ?? 50);
+  T.env.allowLocalModels = false;
+  T.env.allowRemoteModels = true;
+  T.env.useBrowserCache = false;
+  T.env.remoteHost = location.origin + "/models/";
+  T.env.remotePathTemplate = "{model}/";
+  T.env.backends.onnx.wasm.wasmPaths = location.origin + "/pkg/node_modules/onnxruntime-web/dist/";
+  if (q.get("threads")) T.env.backends.onnx.wasm.numThreads = Number(q.get("threads"));
+  const texts = (await (await fetch("/fixtures/texts.json")).json()).slice(0, n).map((t) => t.text);
+  const ref = readSet(new Uint8Array(await (await fetch("/fixtures/reference/embeddinggemma-2.fp32.cmbv")).arrayBuffer())).vectors.slice(0, n);
+  let t0 = performance.now();
+  const e = await createEmbedder({ transformers: T, model: "onnx-community-embeddinggemma-2", dtype, device });
+  const load = performance.now() - t0;
+  t0 = performance.now();
+  const v = await e.embed(texts);
+  const embedMs = performance.now() - t0;
+  const cos = v.map((x, i) => x.cosine(ref[i]));
+  const mean = cos.reduce((a, b) => a + b, 0) / cos.length;
+  out({ ok: true, backend: e.backend, device: e.device, loadMs: Math.round(load), embedMs: Math.round(embedMs), n, cosMean: mean, cosMin: Math.min(...cos), provenance: v[0].provenance });
+} catch (e) {
+  out({ ok: false, error: String(e?.stack ?? e).slice(0, 600) });
+}
+</script>
