@@ -133,6 +133,7 @@ name = "cmbd-tokens"
 version = "0.0.0"
 dependencies = [
  "cmbd",
+ "serde",
  "serde_json",
  "tokenizers",
 ]

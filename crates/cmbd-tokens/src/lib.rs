@@ -8,6 +8,9 @@
 //! includes the two special tokens the model adds, exactly as `cmbd-local` counts, so a budget
 //! checked with this counter holds on every backend.
 
+mod compact;
+pub use compact::CompactTokens;
+
 use std::path::Path;
 
 use cmbd::{Error, Result, TokenCounter};
