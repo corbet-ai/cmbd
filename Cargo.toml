@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/cmbd", "crates/cmbd-cloudflare", "crates/cmbd-local", "crates/cmbd-conformance"]
+members = ["crates/cmbd", "crates/cmbd-cloudflare", "crates/cmbd-tokens", "crates/cmbd-local", "crates/cmbd-conformance"]
 resolver = "3"
 
 [workspace.package]

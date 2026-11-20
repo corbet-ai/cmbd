@@ -11,6 +11,7 @@
 //! Backends live in sibling crates (`cmbd-cloudflare`, `cmbd-local`) and the
 //! browser package `packages/cmbd-web`.
 
+mod chunk;
 mod error;
 mod file;
 mod meter;
@@ -18,6 +19,7 @@ mod model;
 mod prompt;
 mod vector;
 
+pub use chunk::{CHUNKER_VERSION, Chunk, ChunkConfig, TokenCounter, chunk};
 pub use error::{Error, Result};
 pub use file::{VectorSet, read_set, write_set};
 pub use meter::{Cost, Meter, NoMeter};

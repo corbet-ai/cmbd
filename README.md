@@ -9,8 +9,9 @@ License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
 
 | Part | What |
 | --- | --- |
-| `crates/cmbd` | Core: `Embedder`, `Vector`, `Provenance`, compatibility rules, Matryoshka truncation, int8/f16 conversion, `.cmbv` vector files, model preset, prompts, cost `Meter` hook |
+| `crates/cmbd` | Core (includes `chunk`: token-aware, section-aware chunking of long texts, `CHUNKER_VERSION`): `Embedder`, `Vector`, `Provenance`, compatibility rules, Matryoshka truncation, int8/f16 conversion, `.cmbv` vector files, model preset, prompts, cost `Meter` hook |
 | `crates/cmbd-cloudflare` | Backend: Cloudflare Workers AI over REST, metered cost on every result |
+| `crates/cmbd-tokens` | The EmbeddingGemma 2 tokenizer as a `TokenCounter` (no ONNX runtime); length is always counted in tokens |
 | `crates/cmbd-local` | Backend: ONNX Runtime (`ort`), CPU, for servers and desktops; first-run model download |
 | `packages/cmbd-web` | Backend: browser and Node, transformers.js (WebGPU, WASM fallback), same provenance |
 | `crates/cmbd-conformance` | The suite: 50 fixture texts, 48 relevance queries, a recorded reference, agreement metrics, `cmbd-bench` |
