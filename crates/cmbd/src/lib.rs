@@ -21,8 +21,8 @@ mod vector;
 pub use error::{Error, Result};
 pub use file::{VectorSet, read_set, write_set};
 pub use meter::{Cost, Meter, NoMeter};
-pub use model::{EMBEDDING_GEMMA_2, ModelPreset};
-pub use prompt::Prompt;
+pub use model::{EMBEDDING_GEMMA_2, FLEET_MODEL, ModelPreset};
+pub use prompt::{Prompt, PromptScheme};
 pub use vector::{Format, Provenance, Vector};
 
 /// Options for one `embed` call.
@@ -35,6 +35,9 @@ pub struct EmbedOptions {
     pub dims: Option<u32>,
     /// Numeric format of the returned vectors.
     pub format: Format,
+    /// Input truncation in tokens; `None` = the model's context window.
+    /// Recorded in provenance; vectors with different limits do not compare.
+    pub max_tokens: Option<u32>,
 }
 
 impl Default for EmbedOptions {
@@ -43,6 +46,7 @@ impl Default for EmbedOptions {
             prompt: Prompt::None,
             dims: None,
             format: Format::F32,
+            max_tokens: None,
         }
     }
 }
@@ -94,6 +98,7 @@ pub fn finish(
             backend: backend.to_string(),
             backend_model: backend_model.map(str::to_string),
             prompt: options.prompt.id().to_string(),
+            truncation: options.max_tokens.unwrap_or(preset.max_tokens),
             dims: native,
             format: Format::F32,
         },

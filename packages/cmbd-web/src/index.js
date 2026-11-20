@@ -52,11 +52,11 @@ export async function createEmbedder(o = {}) {
     device,
     /**
      * @param {string[]} texts
-     * @param {{prompt?: string, dims?: number, format?: "f32"|"f16"|"int8", batchSize?: number}} [opt]
+     * @param {{prompt?: string, dims?: number, format?: "f32"|"f16"|"int8", batchSize?: number, maxTokens?: number}} [opt]
      * @returns {Promise<Vector[]>} one Vector per text, in order
      */
     async embed(texts, opt = {}) {
-      const { prompt = "none", dims, format = "f32", batchSize = 8 } = opt;
+      const { prompt = "none", dims, format = "f32", batchSize = 8, maxTokens = preset.maxTokens } = opt;
       if (dims !== undefined && !preset.matryoshka.includes(dims)) {
         throw new Error(`unsupported: ${preset.id} offers widths ${preset.matryoshka}, not ${dims}`);
       }
@@ -65,7 +65,7 @@ export async function createEmbedder(o = {}) {
       const raw = new Array(texts.length);
       for (let s = 0; s < order.length; s += batchSize) {
         const idx = order.slice(s, s + batchSize);
-        const inputs = tokenizer(idx.map((i) => rendered[i]), { padding: true, truncation: true, max_length: preset.maxTokens });
+        const inputs = tokenizer(idx.map((i) => rendered[i]), { padding: true, truncation: true, max_length: Math.min(maxTokens, preset.maxTokens) });
         const out = await net(inputs);
         const emb = out.sentence_embedding;
         const w = emb.dims[1];
@@ -73,7 +73,7 @@ export async function createEmbedder(o = {}) {
         idx.forEach((i, k) => { raw[i] = Float32Array.from(data.subarray(k * w, (k + 1) * w)); });
       }
       return raw.map((r) => {
-        let v = Vector.fromF32({ model: preset.id, backend, prompt }, r);
+        let v = Vector.fromF32({ model: preset.id, backend, prompt, truncation: maxTokens }, r);
         if (dims !== undefined && dims !== preset.dims) v = v.truncate(dims);
         v = v.renormalised();
         return format === "f32" ? v : v.convert(format);

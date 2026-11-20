@@ -6,13 +6,14 @@
 //! ```text
 //! cmbd-bench conform  MODEL_DIR VARIANT [OUT.cmbv]   agreement with the reference
 //! cmbd-bench speed    MODEL_DIR VARIANT              load time, per-text latency
+//! cmbd-bench prompts  MODEL_DIR REF_VARIANT [VARIANT...]   prompt schemes: retrieval, stability, agreement
 //! cmbd-bench shrink                                  top-10 overlap after shrinking
 //! cmbd-bench compare  A.cmbv [B.cmbv]                agreement of A with B (default: reference)
 //! cmbd-bench cloudflare                              manual: needs CF_ACCOUNT_ID, CF_API_TOKEN
 //! ```
 
-use cmbd::{EmbedOptions, Embedder, Format, VectorSet, read_set, write_set};
-use cmbd_conformance::{agreement, fixtures, reference};
+use cmbd::{EmbedOptions, Embedder, Format, PromptScheme, VectorSet, read_set, write_set};
+use cmbd_conformance::{agreement, fixtures, neighbours, queries, reference, relevance};
 use cmbd_local::{LocalEmbedder, Variant};
 use std::time::Instant;
 
@@ -112,6 +113,77 @@ fn main() {
                     .map(|v| v.truncate(dims).unwrap().convert(fmt).unwrap())
                     .collect();
                 print_agreement(label, &agreement(&r.vectors, &s, 10));
+            }
+        }
+        Some("prompts") => {
+            // prompts MODEL_DIR VARIANT [VARIANT...]: the first variant is the reference (use fp32).
+            let docs = fixtures();
+            let qs = queries();
+            let dt: Vec<&str> = docs.iter().map(|x| x.text.as_str()).collect();
+            let qt: Vec<&str> = qs.iter().map(|x| x.text.as_str()).collect();
+            let mut results: Vec<(String, &str, Vec<cmbd::Vector>, Vec<cmbd::Vector>)> = vec![];
+            for v in &args[2..] {
+                let e = LocalEmbedder::from_dir(&args[1], variant(v), 4).unwrap();
+                for s in [PromptScheme::NONE, PromptScheme::CARD] {
+                    let d = e
+                        .embed(
+                            &dt,
+                            &EmbedOptions {
+                                prompt: s.document,
+                                ..Default::default()
+                            },
+                        )
+                        .unwrap()
+                        .vectors;
+                    let q = e
+                        .embed(
+                            &qt,
+                            &EmbedOptions {
+                                prompt: s.query,
+                                ..Default::default()
+                            },
+                        )
+                        .unwrap()
+                        .vectors;
+                    results.push((e.backend().to_string(), s.name, d, q));
+                }
+            }
+            println!("retrieval (48 queries over 50 documents):");
+            for (b, s, d, q) in &results {
+                let r = relevance(&qs, &docs, q, d);
+                println!(
+                    "  {b:11} {s:5}: own-language hit@1 {:.3} | role hit@1 {:.3} | MRR {:.3} | P@4 {:.3}",
+                    r.own_hit1, r.role_hit1, r.mrr, r.p_at_4
+                );
+            }
+            let find = |b: &str, s: &str| results.iter().find(|r| r.0 == b && r.1 == s).unwrap();
+            let base = results[0].0.clone();
+            println!(
+                "document-document top-10 neighbour stability, {base} none vs {base} card (same texts, other scheme):"
+            );
+            let (_, _, dn, _) = find(&base, "none");
+            let (_, _, dc, _) = find(&base, "card");
+            // Different prompts do not pair for comparison, so compare neighbour sets directly.
+            let (nn, nc) = (neighbours(dn, 10), neighbours(dc, 10));
+            let ov: Vec<f64> = nn
+                .iter()
+                .zip(&nc)
+                .map(|(a, b)| a.iter().filter(|j| b.contains(j)).count() as f64 / 10.0)
+                .collect();
+            println!(
+                "  overlap mean {:.3} min {:.1}",
+                ov.iter().sum::<f64>() / ov.len() as f64,
+                ov.iter().cloned().fold(1.0, f64::min)
+            );
+            println!("cross-backend agreement against {base}, per scheme (documents; queries):");
+            for (b, s, d, q) in results.iter().filter(|r| r.0 != base) {
+                let (_, _, rd, rq) = find(&base, s);
+                let ad = agreement(d, rd, 10);
+                let aq = agreement(q, rq, 10);
+                println!(
+                    "  {b:11} {s:5}: docs cos mean {:.5} min {:.5} overlap {:.3} | queries cos mean {:.5} min {:.5}",
+                    ad.cos_mean, ad.cos_min, ad.overlap_mean, aq.cos_mean, aq.cos_min
+                );
             }
         }
         Some("compare") => {

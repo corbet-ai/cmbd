@@ -104,3 +104,29 @@ impl Prompt {
         (query_side(self) && other == Document) || (self == Document && query_side(other))
     }
 }
+
+/// A prompt scheme: which prefix queries get and which corpus items get.
+/// Recorded per vector through [`Prompt::id`], so the scheme is part of
+/// provenance and vectors of different schemes cannot be mixed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PromptScheme {
+    pub name: &'static str,
+    pub query: Prompt,
+    pub document: Prompt,
+}
+
+impl PromptScheme {
+    /// No task prefix anywhere (the charter's wording).
+    pub const NONE: PromptScheme = PromptScheme {
+        name: "none",
+        query: Prompt::None,
+        document: Prompt::None,
+    };
+    /// The model card's retrieval scheme: `SearchQuery` for queries,
+    /// `Document` for corpus items.
+    pub const CARD: PromptScheme = PromptScheme {
+        name: "card",
+        query: Prompt::SearchQuery,
+        document: Prompt::Document,
+    };
+}

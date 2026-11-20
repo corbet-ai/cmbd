@@ -15,6 +15,8 @@ export interface Provenance {
   backendModel?: string;
   /** Preprocessing: the task prefix applied. */
   prompt: PromptId;
+  /** Input truncation in tokens applied to every text. */
+  truncation: number;
   dims: number;
   format: Format;
 }
@@ -42,6 +44,7 @@ export class Vector {
   toPayload(): Uint8Array;
   cosine(other: Vector): number;
 }
+export const FLEET_MODEL: ModelPreset;
 export function writeSet(vectors: Vector[]): Uint8Array;
 export function readSet(bytes: Uint8Array): { provenance: Provenance; vectors: Vector[] };
 
@@ -51,7 +54,7 @@ export interface EmbedderOptions {
   model?: string;
   localModelPath?: string;
 }
-export interface EmbedOptions { prompt?: PromptId; dims?: number; format?: Format; batchSize?: number }
+export interface EmbedOptions { prompt?: PromptId; dims?: number; format?: Format; batchSize?: number; maxTokens?: number }
 export interface Embedder {
   preset: ModelPreset;
   backend: string;

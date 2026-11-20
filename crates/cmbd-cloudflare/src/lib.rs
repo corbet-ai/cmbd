@@ -163,6 +163,14 @@ impl Embedder for CloudflareEmbedder {
     }
 
     fn embed(&self, texts: &[&str], options: &EmbedOptions) -> Result<Embedded> {
+        if options
+            .max_tokens
+            .is_some_and(|m| m != self.preset.max_tokens)
+        {
+            return Err(Error::Unsupported(
+                "Workers AI truncates server-side; a custom max_tokens cannot be applied".into(),
+            ));
+        }
         let rendered: Vec<String> = texts.iter().map(|t| options.prompt.apply(t)).collect();
         let mut vectors = Vec::with_capacity(rendered.len());
         let mut total = 0.0;

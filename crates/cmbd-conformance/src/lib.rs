@@ -16,6 +16,63 @@ pub struct Fixture {
 }
 
 const TEXTS: &str = include_str!("../../../fixtures/texts.json");
+#[derive(Deserialize, Clone, Debug)]
+pub struct Query {
+    pub id: String,
+    pub role: String,
+    pub lang: String,
+    pub text: String,
+}
+
+const QUERIES: &str = include_str!("../../../fixtures/queries.json");
+
+/// The 48 relevance queries (role x language). A query's relevant documents
+/// are the fixture texts whose id starts with `role-`.
+pub fn queries() -> Vec<Query> {
+    serde_json::from_str(QUERIES).expect("fixtures/queries.json")
+}
+
+/// Retrieval quality of query vectors against document vectors.
+#[derive(Debug, Clone, Copy)]
+pub struct Relevance {
+    /// Top-1 document is the query's own-language document.
+    pub own_hit1: f64,
+    /// Top-1 document belongs to the query's role (any language).
+    pub role_hit1: f64,
+    /// Mean reciprocal rank of the first document of the role.
+    pub mrr: f64,
+    /// Fraction of the top-4 documents that belong to the role.
+    pub p_at_4: f64,
+}
+
+pub fn relevance(q: &[Query], docs: &[Fixture], qv: &[Vector], dv: &[Vector]) -> Relevance {
+    let (mut own, mut role, mut mrr, mut p4) = (0.0, 0.0, 0.0, 0.0);
+    for (qi, query) in q.iter().enumerate() {
+        let mut order: Vec<usize> = (0..dv.len()).collect();
+        let s: Vec<f32> = dv
+            .iter()
+            .map(|d| qv[qi].cosine(d).expect("comparable"))
+            .collect();
+        order.sort_by(|&a, &b| s[b].total_cmp(&s[a]).then(a.cmp(&b)));
+        let in_role = |i: usize| docs[i].id.starts_with(&format!("{}-", query.role));
+        if docs[order[0]].id == query.id {
+            own += 1.0;
+        }
+        if in_role(order[0]) {
+            role += 1.0;
+        }
+        mrr += 1.0 / (1 + order.iter().position(|&i| in_role(i)).unwrap()) as f64;
+        p4 += order[..4].iter().filter(|&&i| in_role(i)).count() as f64 / 4.0;
+    }
+    let n = q.len() as f64;
+    Relevance {
+        own_hit1: own / n,
+        role_hit1: role / n,
+        mrr: mrr / n,
+        p_at_4: p4 / n,
+    }
+}
+
 const REFERENCE: &[u8] = include_bytes!("../../../fixtures/reference/embeddinggemma-2.fp32.cmbv");
 
 /// The fifty fixture texts.

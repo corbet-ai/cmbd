@@ -190,12 +190,14 @@ impl LocalEmbedder {
 
     /// Number of tokens `text` has for this model (before any task prefix).
     pub fn count_tokens(&self, text: &str) -> usize {
-        self.tokenize(text).map(|t| t.len()).unwrap_or(0)
+        self.tokenize(text, None).map(|t| t.len()).unwrap_or(0)
     }
 
-    fn tokenize(&self, text: &str) -> Result<Vec<i64>> {
+    fn tokenize(&self, text: &str, limit: Option<u32>) -> Result<Vec<i64>> {
         let enc = self.tokenizer.encode(text, true).map_err(be)?;
-        let max = self.preset.max_tokens as usize;
+        let max = limit
+            .unwrap_or(self.preset.max_tokens)
+            .min(self.preset.max_tokens) as usize;
         Ok(enc.get_ids().iter().take(max).map(|&i| i as i64).collect())
     }
 
@@ -248,7 +250,7 @@ impl Embedder for LocalEmbedder {
     fn embed(&self, texts: &[&str], options: &EmbedOptions) -> Result<Embedded> {
         let tokens: Vec<Vec<i64>> = texts
             .iter()
-            .map(|t| self.tokenize(&options.prompt.apply(t)))
+            .map(|t| self.tokenize(&options.prompt.apply(t), options.max_tokens))
             .collect::<Result<_>>()?;
         let mut order: Vec<usize> = (0..texts.len()).collect();
         order.sort_by_key(|&i| tokens[i].len());

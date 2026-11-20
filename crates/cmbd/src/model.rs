@@ -29,6 +29,11 @@ pub const EMBEDDING_GEMMA_2: ModelPreset = ModelPreset {
     cloudflare_id: Some("@cf/google/embeddinggemma-2"),
 };
 
+/// The one model every cmbd backend serves and every fleet vector is made
+/// with. Backends take no model argument: there is no other default and no
+/// fallback. Other presets may be added, only ever as explicit choices.
+pub const FLEET_MODEL: &ModelPreset = &EMBEDDING_GEMMA_2;
+
 impl ModelPreset {
     /// Look a preset up by canonical id.
     pub fn by_id(id: &str) -> Option<&'static ModelPreset> {

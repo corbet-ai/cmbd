@@ -13,7 +13,7 @@ License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
 | `crates/cmbd-cloudflare` | Backend: Cloudflare Workers AI over REST, metered cost on every result |
 | `crates/cmbd-local` | Backend: ONNX Runtime (`ort`), CPU, for servers and desktops; first-run model download |
 | `packages/cmbd-web` | Backend: browser and Node, transformers.js (WebGPU, WASM fallback), same provenance |
-| `crates/cmbd-conformance` | The suite: 50 fixture texts, a recorded reference, agreement metrics, `cmbd-bench` |
+| `crates/cmbd-conformance` | The suite: 50 fixture texts, 48 relevance queries, a recorded reference, agreement metrics, `cmbd-bench` |
 | `fixtures/` | `texts.json`, `reference/` (full-precision vectors), `golden/` (byte-exact shrunk/quantised sets) |
 
 Nothing is published to crates.io or npm yet; the crates and the package are
@@ -67,17 +67,33 @@ A `Vector` is `Provenance` plus data. Provenance:
 | `model` | canonical model id, same on every backend: `google/embeddinggemma-2` |
 | `backend` | `cloudflare`, `onnx-q4`, `transformers.js-q4`, ... |
 | `backend_model` | the backend's own id where it differs: `@cf/google/embeddinggemma-2` |
-| `prompt` | preprocessing: id of the task prefix applied (`none`, `search_query`, `document`, ...) |
+| `prompt` | prompt scheme: id of the task prefix applied (`none`, `search_query`, `document`, ...) |
+| `truncation` | input truncation: the token limit applied to every text (default 8192 = the context window) |
 | `dims` | width after any truncation |
 | `format` | `f32`, `f16`, `int8` |
 
-**Two vectors may be compared when** they have the same `model`; their
-`prompt`s are equal or form the asymmetric query/document pair; and both widths
-are Matryoshka widths of that model. Backend, backend model id and format do
-not matter: the wider vector is cut to the narrower width and renormalised, and
-f16/int8 are dequantised to f32. Anything else is refused with an error naming
-the reason. Callers check provenance, never the width: a 256-wide vector from
-another model has the right width and is still refused.
+**One fleet model.** `FLEET_MODEL` (= `EMBEDDING_GEMMA_2`) is the only model
+any cmbd backend serves. Backends take no model argument, there is no other
+default and no fallback; other presets may be added later, only as explicit
+choices. Every vector in the fleet is therefore comparable with every other.
+
+**Comparability is enforced, not conventional.** `Vector::cosine` (Rust) and
+`Vector.cosine` (JS) return an error unless all of these hold:
+
+* same canonical `model`;
+* same `truncation` (a text cut at 512 tokens is not the vector of the same
+  text cut at 8192);
+* `prompt` equal, or an asymmetric query/document pair (a query-side prefix
+  against `document`);
+* both widths are Matryoshka widths of the model.
+
+Backend, backend model id and format do not matter: the wider vector is cut to
+the narrower width and renormalised, and f16/int8 are dequantised to f32. That
+is the defined conversion; anything else is refused with an error naming the
+reason. Callers check provenance, never the width: a 256-wide vector from
+another model has the right width and is still refused. Cloudflare cannot
+apply a client-side `max_tokens` (it truncates server-side) and refuses a
+non-default value rather than record a limit it did not apply.
 
 Matryoshka truncation keeps the leading `d` values and renormalises to unit
 length; `d` must be one of the model's widths (768, 512, 256, 128).
@@ -135,6 +151,57 @@ unprefixed vectors cannot be mixed by accident:
 Asymmetric retrieval: queries with a query-side prefix, corpus items with
 `Document` (for a titled document use `Prompt::titled_document(title, text)`
 with `Prompt::None`). Symmetric tasks: the same prefix on every input.
+
+## Prompt scheme: measurements for the owner's decision
+
+The charter says "no task prefix"; the model card prescribes task prompts.
+cmbd implements both and records the scheme in every vector (`PromptScheme::NONE`:
+no prefix anywhere; `PromptScheme::CARD`: `search_query` prefix on queries,
+`document` prefix on corpus items). **No default is chosen between them by this
+section**; the library default today is `none` only because the charter says so.
+
+Setup: the 50 fixture texts are the corpus; `fixtures/queries.json` has 48 short
+queries (12 roles x 4 languages, `tools/make_queries.py`); a query's relevant
+documents are the four texts of its role (one per language). Full-precision
+local model as reference, CPU. Tool: `cmbd-bench prompts <model-dir> fp32 q8 q4`.
+
+Retrieval (identical for fp32, q8 and q4 to the digit shown):
+
+| Scheme | own-language hit@1 | role hit@1 | MRR (role) | P@4 (role) |
+| --- | --- | --- | --- | --- |
+| none | 0.667 | 1.000 | 1.000 | 0.990 |
+| card | 0.958 | 1.000 | 1.000 | 1.000 |
+
+Reading: finding the right role is saturated under both schemes (this is a
+small, easy corpus); what differs is that with the card scheme the top-1
+document is the query's own-language text in 46 of 48 cases against 32 of 48
+without prefixes, where the top-1 is often the same role's translation. That
+is a language preference, not an error against a role-level relevance
+judgement, and it is the only retrieval figure that separates the schemes.
+Fifty documents cannot show differences in hard retrieval; treat this as
+direction, not as a benchmark.
+
+Neighbour stability between schemes (document-document top-10, same 50 texts
+embedded with no prefix against with the `document` prefix, fp32): overlap
+mean 0.858, min 0.6. The two schemes order the corpus noticeably differently.
+
+Cross-backend agreement under each scheme (against the fp32 reference, same
+scheme on both sides):
+
+| Build | Scheme | doc cos mean / min | doc top-10 overlap | query cos mean / min |
+| --- | --- | --- | --- | --- |
+| q8 | none | 0.99994 / 0.99990 | 0.996 | 0.99997 / 0.99992 |
+| q8 | card | 0.99994 / 0.99973 | 0.992 | 0.99996 / 0.99991 |
+| q4 | none | 0.98514 / 0.97954 | 0.922 | 0.99160 / 0.98184 |
+| q4 | card | 0.98438 / 0.97699 | 0.936 | 0.98971 / 0.97328 |
+
+Quantisation error is the same size under both schemes. Not measured: the
+Cloudflare backend under either scheme (needs a token; `cmbd-bench cloudflare`
+embeds with no prefix, so run it a second time with the card prefixes added to
+compare). An earlier partial comparison against recorded Workers AI vectors
+gave mean cosine 0.983 (q4f16) for unprefixed text and 0.849 for the `Document`
+prefix, which suggests Workers AI is served unprefixed; the prefix is applied
+by cmbd on the client, so a `card` scheme works on Workers AI too.
 
 ## Backends
 

@@ -111,6 +111,7 @@ fn options_are_recorded() {
         prompt: Prompt::SearchQuery,
         dims: Some(256),
         format: Format::Int8,
+        max_tokens: Some(512),
     };
     let v = e
         .embed(&["nurse job in Zurich"], &o)
@@ -131,4 +132,45 @@ fn options_are_recorded() {
         v.cosine(&plain).is_err(),
         "a prompted vector must not compare with an unprompted one"
     );
+}
+
+/// Both prompt schemes retrieve the right role; the card scheme must not be
+/// worse than no prefix at finding the own-language document (measured 0.958
+/// against 0.667 in fp32 and q4 alike).
+#[test]
+fn prompt_schemes_retrieve() {
+    use cmbd::PromptScheme;
+    use cmbd_conformance::{queries, relevance};
+    let (docs, qs) = (fixtures(), queries());
+    let e = LocalEmbedder::download(cache(), variants()[0], 4).expect("model");
+    let dt: Vec<&str> = docs.iter().map(|x| x.text.as_str()).collect();
+    let qt: Vec<&str> = qs.iter().map(|x| x.text.as_str()).collect();
+    let mut own = vec![];
+    for sch in [PromptScheme::NONE, PromptScheme::CARD] {
+        let d = e
+            .embed(
+                &dt,
+                &EmbedOptions {
+                    prompt: sch.document,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .vectors;
+        let q = e
+            .embed(
+                &qt,
+                &EmbedOptions {
+                    prompt: sch.query,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .vectors;
+        let r = relevance(&qs, &docs, &q, &d);
+        println!("{}: {r:?}", sch.name);
+        assert!(r.role_hit1 >= 0.95 && r.mrr >= 0.95, "{}: {r:?}", sch.name);
+        own.push(r.own_hit1);
+    }
+    assert!(own[1] >= own[0]);
 }

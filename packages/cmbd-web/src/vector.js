@@ -16,6 +16,8 @@ export const EMBEDDING_GEMMA_2 = Object.freeze({
   cloudflareId: "@cf/google/embeddinggemma-2",
 });
 const PRESETS = [EMBEDDING_GEMMA_2];
+/** The one model every cmbd backend serves; there is no other default and no fallback. */
+export const FLEET_MODEL = EMBEDDING_GEMMA_2;
 
 /** Task prefixes prescribed by the EmbeddingGemma 2 model card. Default: "none". */
 export const PROMPTS = Object.freeze({
@@ -102,7 +104,7 @@ export class Vector {
 
   static fromF32(provenance, values) {
     const data = Float32Array.from(values);
-    return new Vector({ ...provenance, dims: data.length, format: "f32" }, data);
+    return new Vector({ truncation: 8192, ...provenance, dims: data.length, format: "f32" }, data);
   }
 
   get dims() { return this.provenance.dims; }
@@ -188,6 +190,7 @@ export class Vector {
 /** Throws unless vectors with these provenances may be compared (see Provenance::comparable in Rust). */
 export function comparable(a, b) {
   if (a.model !== b.model) throw new Error(`incompatible vectors: different models: ${a.model} vs ${b.model}`);
+  if ((a.truncation ?? 8192) !== (b.truncation ?? 8192)) throw new Error(`incompatible vectors: different input truncation: ${a.truncation} vs ${b.truncation} tokens`);
   if (!promptsPair(a.prompt, b.prompt)) throw new Error(`incompatible vectors: preprocessing ${a.prompt} does not pair with ${b.prompt}`);
   const preset = PRESETS.find((p) => p.id === a.model);
   if (preset) {
@@ -209,8 +212,8 @@ export function writeSet(vectors) {
   if (vectors.some((v) => JSON.stringify(v.provenance, Object.keys(v.provenance).sort()) !== key)) {
     throw new Error("format: vectors of a set must share one provenance");
   }
-  const { backendModel, ...rest } = p;
-  const wire = backendModel ? { ...rest, backend_model: backendModel } : rest;
+  // Key order as the Rust crate writes it, so the bytes are identical.
+  const wire = { model: p.model, backend: p.backend, ...(p.backendModel ? { backend_model: p.backendModel } : {}), prompt: p.prompt, truncation: p.truncation ?? 8192, dims: p.dims, format: p.format };
   const header = new TextEncoder().encode(JSON.stringify({ provenance: wire, count: vectors.length }));
   const payloads = vectors.map((v) => v.toPayload());
   const out = new Uint8Array(12 + header.length + payloads.reduce((n, x) => n + x.length, 0));
@@ -228,7 +231,7 @@ export function readSet(bytes) {
   const hlen = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true);
   const h = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + hlen)));
   const { backend_model, ...rest } = h.provenance;
-  const provenance = backend_model ? { ...rest, backendModel: backend_model } : rest;
+  const provenance = { ...(backend_model ? { ...rest, backendModel: backend_model } : rest), truncation: rest.truncation ?? 8192 };
   const s = payloadLen(provenance.format, provenance.dims);
   const body = bytes.subarray(12 + hlen);
   if (body.length !== s * h.count) throw new Error("format: payload length does not match count");

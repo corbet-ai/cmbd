@@ -48,15 +48,24 @@ pub struct Provenance {
     pub backend_model: Option<String>,
     /// Preprocessing: [`Prompt::id`] of the task prefix applied.
     pub prompt: String,
+    /// Input truncation: the token limit applied to every text (texts longer
+    /// than this were cut). Vectors made with different limits differ for
+    /// long texts and are not comparable.
+    #[serde(default = "default_truncation")]
+    pub truncation: u32,
     /// Dimensions (after any Matryoshka truncation).
     pub dims: u32,
     pub format: Format,
 }
 
+fn default_truncation() -> u32 {
+    8192
+}
+
 impl Provenance {
     /// Whether vectors with this provenance and `other` may be compared.
     ///
-    /// Rules: same canonical model; prompts equal or an asymmetric
+    /// Rules: same canonical model; same input truncation; prompts equal or an asymmetric
     /// query/document pair; both widths are Matryoshka widths of the model
     /// (for a model unknown to cmbd the widths must be equal). Backend,
     /// backend model id and format do not matter: the wider vector is
@@ -78,6 +87,12 @@ impl Provenance {
             return Err(Error::Incompatible(format!(
                 "preprocessing {} does not pair with {}",
                 self.prompt, other.prompt
+            )));
+        }
+        if self.truncation != other.truncation {
+            return Err(Error::Incompatible(format!(
+                "different input truncation: {} vs {} tokens",
+                self.truncation, other.truncation
             )));
         }
         match ModelPreset::by_id(&self.model) {

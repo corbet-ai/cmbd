@@ -9,6 +9,7 @@ fn prov(model: &str, prompt: &str) -> Provenance {
         backend: "test".into(),
         backend_model: None,
         prompt: prompt.into(),
+        truncation: 8192,
         dims: 0,
         format: Format::F32,
     }
@@ -116,4 +117,24 @@ fn prompts_are_the_model_card_prefixes() {
     for p in Prompt::ALL {
         assert_eq!(Prompt::from_id(p.id()).unwrap(), p);
     }
+}
+
+#[test]
+fn different_input_truncation_is_refused() {
+    let a = Vector::new_f32(prov("google/embeddinggemma-2", "none"), ramp(256, 1.0));
+    let mut p = a.provenance().clone();
+    p.truncation = 512;
+    let b = Vector::new_f32(p, ramp(256, 1.0));
+    assert!(a.cosine(&b).unwrap_err().to_string().contains("truncation"));
+}
+
+#[test]
+fn fleet_model_is_embeddinggemma_2() {
+    assert_eq!(FLEET_MODEL.id, "google/embeddinggemma-2");
+    assert_eq!(
+        ModelPreset::by_id("google/embeddinggemma-2").unwrap().dims,
+        768
+    );
+    assert_eq!(PromptScheme::NONE.query, Prompt::None);
+    assert_eq!(PromptScheme::CARD.document, Prompt::Document);
 }

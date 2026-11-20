@@ -1,0 +1,290 @@
+[
+ {
+  "id": "nurse-en",
+  "role": "nurse",
+  "lang": "en",
+  "text": "nursing job on a hospital ward"
+ },
+ {
+  "id": "nurse-de",
+  "role": "nurse",
+  "lang": "de",
+  "text": "Stelle als Pflegefachfrau im Spital"
+ },
+ {
+  "id": "nurse-fr",
+  "role": "nurse",
+  "lang": "fr",
+  "text": "emploi d'infirmier dans un hôpital"
+ },
+ {
+  "id": "nurse-it",
+  "role": "nurse",
+  "lang": "it",
+  "text": "lavoro come infermiere in ospedale"
+ },
+ {
+  "id": "electrician-en",
+  "role": "electrician",
+  "lang": "en",
+  "text": "electrician for building wiring"
+ },
+ {
+  "id": "electrician-de",
+  "role": "electrician",
+  "lang": "de",
+  "text": "Elektriker für Gebäudeinstallationen"
+ },
+ {
+  "id": "electrician-fr",
+  "role": "electrician",
+  "lang": "fr",
+  "text": "électricien pour installations de bâtiments"
+ },
+ {
+  "id": "electrician-it",
+  "role": "electrician",
+  "lang": "it",
+  "text": "elettricista per impianti negli edifici"
+ },
+ {
+  "id": "backend-en",
+  "role": "backend",
+  "lang": "en",
+  "text": "software developer for server-side web services"
+ },
+ {
+  "id": "backend-de",
+  "role": "backend",
+  "lang": "de",
+  "text": "Softwareentwickler für Webdienste im Hintergrund"
+ },
+ {
+  "id": "backend-fr",
+  "role": "backend",
+  "lang": "fr",
+  "text": "développeur de services web côté serveur"
+ },
+ {
+  "id": "backend-it",
+  "role": "backend",
+  "lang": "it",
+  "text": "sviluppatore di servizi web lato server"
+ },
+ {
+  "id": "accountant-en",
+  "role": "accountant",
+  "lang": "en",
+  "text": "bookkeeper at a trust company"
+ },
+ {
+  "id": "accountant-de",
+  "role": "accountant",
+  "lang": "de",
+  "text": "Buchhalter bei einer Treuhandgesellschaft"
+ },
+ {
+  "id": "accountant-fr",
+  "role": "accountant",
+  "lang": "fr",
+  "text": "comptable dans une fiduciaire"
+ },
+ {
+  "id": "accountant-it",
+  "role": "accountant",
+  "lang": "it",
+  "text": "contabile presso una fiduciaria"
+ },
+ {
+  "id": "bakery-en",
+  "role": "bakery",
+  "lang": "en",
+  "text": "shop assistant at a bakery early in the morning"
+ },
+ {
+  "id": "bakery-de",
+  "role": "bakery",
+  "lang": "de",
+  "text": "Verkauf in der Bäckerei am frühen Morgen"
+ },
+ {
+  "id": "bakery-fr",
+  "role": "bakery",
+  "lang": "fr",
+  "text": "vendeuse en boulangerie tôt le matin"
+ },
+ {
+  "id": "bakery-it",
+  "role": "bakery",
+  "lang": "it",
+  "text": "commessa in panetteria al mattino presto"
+ },
+ {
+  "id": "driver-en",
+  "role": "driver",
+  "lang": "en",
+  "text": "lorry driver delivering groceries"
+ },
+ {
+  "id": "driver-de",
+  "role": "driver",
+  "lang": "de",
+  "text": "Lastwagenfahrer für Lebensmittellieferungen"
+ },
+ {
+  "id": "driver-fr",
+  "role": "driver",
+  "lang": "fr",
+  "text": "chauffeur de camion pour livrer des aliments"
+ },
+ {
+  "id": "driver-it",
+  "role": "driver",
+  "lang": "it",
+  "text": "camionista per consegne di alimenti"
+ },
+ {
+  "id": "teacher-en",
+  "role": "teacher",
+  "lang": "en",
+  "text": "teacher for a primary school class"
+ },
+ {
+  "id": "teacher-de",
+  "role": "teacher",
+  "lang": "de",
+  "text": "Lehrer für eine Primarschulklasse"
+ },
+ {
+  "id": "teacher-fr",
+  "role": "teacher",
+  "lang": "fr",
+  "text": "enseignant pour une classe d'école primaire"
+ },
+ {
+  "id": "teacher-it",
+  "role": "teacher",
+  "lang": "it",
+  "text": "insegnante per una classe elementare"
+ },
+ {
+  "id": "chef-en",
+  "role": "chef",
+  "lang": "en",
+  "text": "cook in a restaurant hot kitchen"
+ },
+ {
+  "id": "chef-de",
+  "role": "chef",
+  "lang": "de",
+  "text": "Koch in der warmen Küche eines Restaurants"
+ },
+ {
+  "id": "chef-fr",
+  "role": "chef",
+  "lang": "fr",
+  "text": "cuisinier en cuisine chaude de restaurant"
+ },
+ {
+  "id": "chef-it",
+  "role": "chef",
+  "lang": "it",
+  "text": "cuoco nella cucina calda di un ristorante"
+ },
+ {
+  "id": "analyst-en",
+  "role": "analyst",
+  "lang": "en",
+  "text": "analyst working with data and dashboards"
+ },
+ {
+  "id": "analyst-de",
+  "role": "analyst",
+  "lang": "de",
+  "text": "Analyst für Daten und Auswertungen"
+ },
+ {
+  "id": "analyst-fr",
+  "role": "analyst",
+  "lang": "fr",
+  "text": "analyste travaillant sur des données et des tableaux de bord"
+ },
+ {
+  "id": "analyst-it",
+  "role": "analyst",
+  "lang": "it",
+  "text": "analista che lavora con dati e dashboard"
+ },
+ {
+  "id": "logistics-en",
+  "role": "logistics",
+  "lang": "en",
+  "text": "warehouse worker picking orders"
+ },
+ {
+  "id": "logistics-de",
+  "role": "logistics",
+  "lang": "de",
+  "text": "Lagerarbeiter für Bestellungen"
+ },
+ {
+  "id": "logistics-fr",
+  "role": "logistics",
+  "lang": "fr",
+  "text": "employé d'entrepôt préparant des commandes"
+ },
+ {
+  "id": "logistics-it",
+  "role": "logistics",
+  "lang": "it",
+  "text": "magazziniere per la preparazione degli ordini"
+ },
+ {
+  "id": "reception-en",
+  "role": "reception",
+  "lang": "en",
+  "text": "front desk job at a hotel"
+ },
+ {
+  "id": "reception-de",
+  "role": "reception",
+  "lang": "de",
+  "text": "Arbeit am Empfang eines Hotels"
+ },
+ {
+  "id": "reception-fr",
+  "role": "reception",
+  "lang": "fr",
+  "text": "poste à la réception d'un hôtel"
+ },
+ {
+  "id": "reception-it",
+  "role": "reception",
+  "lang": "it",
+  "text": "lavoro alla reception di un hotel"
+ },
+ {
+  "id": "mechanical-en",
+  "role": "mechanical",
+  "lang": "en",
+  "text": "engineer designing machines"
+ },
+ {
+  "id": "mechanical-de",
+  "role": "mechanical",
+  "lang": "de",
+  "text": "Ingenieur für die Konstruktion von Maschinen"
+ },
+ {
+  "id": "mechanical-fr",
+  "role": "mechanical",
+  "lang": "fr",
+  "text": "ingénieur de conception de machines"
+ },
+ {
+  "id": "mechanical-it",
+  "role": "mechanical",
+  "lang": "it",
+  "text": "ingegnere per la progettazione di macchine"
+ }
+]
