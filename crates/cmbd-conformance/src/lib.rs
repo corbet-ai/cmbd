@@ -80,6 +80,14 @@ pub fn fixtures() -> Vec<Fixture> {
     serde_json::from_str(TEXTS).expect("fixtures/texts.json")
 }
 
+const CLOUD: &[u8] = include_bytes!("../../../fixtures/reference/cloudflare.cmbv");
+
+/// Recorded Workers AI vectors (`@cf/google/embeddinggemma-2`, no prompt) for
+/// the same fifty texts, recorded 2026-11-20 with `cmbd-bench cloudflare`.
+pub fn cloud_reference() -> VectorSet {
+    read_set(CLOUD).expect("fixtures/reference/cloudflare")
+}
+
 /// The recorded full-precision reference (`onnx-fp32`, no prompt, 768 f32).
 pub fn reference() -> VectorSet {
     read_set(REFERENCE).expect("fixtures/reference")

@@ -11,9 +11,14 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+// CMBD_WEB_GPU=real uses the machine GPU through Vulkan (ANGLE); verified on an
+// AMD RDNA2 card (RADV) where it exposes shader-f16. The default is SwiftShader.
+const gpuFlags = process.env.CMBD_WEB_GPU === "real"
+  ? ["--enable-features=Vulkan,UseSkiaRenderer", "--use-gl=angle", "--use-angle=vulkan", "--disable-vulkan-surface"]
+  : ["--enable-features=Vulkan", "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader"];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, "..");
 const roots = {
@@ -37,12 +42,37 @@ const server = http.createServer((req, res) => {
   res.writeHead(404).end();
 }).listen(0, "127.0.0.1", () => {
   const url = `http://127.0.0.1:${server.address().port}/test.html?${process.argv[2] ?? "dtype=fp16&device=wasm&n=5"}`;
-  execFile("chromium", [
-    "--headless=new", "--no-sandbox", "--enable-unsafe-webgpu", "--enable-features=Vulkan",
-    "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader", "--virtual-time-budget=250000", "--dump-dom", url,
-  ], { encoding: "utf8", maxBuffer: 1 << 26 }, (err, stdout, stderr) => {
-    const m = /<pre id="out">([^<]*)/.exec(stdout ?? "");
-    console.log(m ? m[1] : `no result (${err?.message}): ${stderr?.slice(0, 300)}`);
-    server.close();
-  });
+  // Real time, driven over the DevTools protocol (a virtual-time dump finishes before GPU work does).
+  const port = 9300 + Math.floor(Math.random() * 500);
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/var/tmp", "cmbd-chromium-"));
+  const child = spawn("chromium", [
+    "--headless=new", "--no-sandbox", "--enable-unsafe-webgpu", `--remote-debugging-port=${port}`,
+    `--user-data-dir=${dir}`, ...gpuFlags, url,
+  ], { stdio: "ignore" });
+  const done = (msg) => { console.log(msg); child.kill(); server.close(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} }, 1000); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  (async () => {
+    let target;
+    for (let i = 0; i < 40 && !target; i++) {
+      await sleep(500);
+      try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+    }
+    if (!target) return done("no browser page");
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((r) => ws.addEventListener("open", r));
+    let id = 0;
+    const pending = new Map();
+    ws.addEventListener("message", (m) => { const d = JSON.parse(m.data); pending.get(d.id)?.(d); });
+    const evalText = () => new Promise((r) => {
+      const n = ++id; pending.set(n, r);
+      ws.send(JSON.stringify({ id: n, method: "Runtime.evaluate", params: { expression: 'document.getElementById("out")?.textContent' } }));
+    });
+    const limit = Number(process.env.CMBD_WEB_TIMEOUT_S ?? 280);
+    for (let t = 0; t < limit; t++) {
+      const r = (await evalText()).result?.result?.value;
+      if (r && r !== "pending") return done(r);
+      await sleep(1000);
+    }
+    done("timeout: still pending");
+  })();
 });

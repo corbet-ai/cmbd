@@ -30,7 +30,14 @@ try {
   const embedMs = performance.now() - t0;
   const cos = v.map((x, i) => x.cosine(ref[i]));
   const mean = cos.reduce((a, b) => a + b, 0) / cos.length;
-  out({ ok: true, backend: e.backend, device: e.device, loadMs: Math.round(load), embedMs: Math.round(embedMs), n, cosMean: mean, cosMin: Math.min(...cos), provenance: v[0].provenance });
+  // Single-text latency (median), real time on real hardware.
+  const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+  const time = async (text, runs) => { await e.embed([text]); const t = []; for (let i = 0; i < runs; i++) { const s = performance.now(); await e.embed([text]); t.push(performance.now() - s); } return Math.round(med(t) * 10) / 10; };
+  const allEn = (await (await fetch("/fixtures/texts.json")).json()).filter((t) => t.lang === "en").map((t) => t.text);
+  const long = allEn.slice(0, 6).join(" ");
+  const shortMs = await time("part time nurse job near Zurich with flexible weekend hours", 15);
+  const longMs = await time(long, 7);
+  out({ ok: true, shortMs, longMs, backend: e.backend, device: e.device, loadMs: Math.round(load), embedMs: Math.round(embedMs), n, cosMean: mean, cosMin: Math.min(...cos), provenance: v[0].provenance });
 } catch (e) {
   out({ ok: false, error: String(e?.stack ?? e).slice(0, 600) });
 }

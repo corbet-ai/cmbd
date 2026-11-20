@@ -13,7 +13,9 @@
 //! ```
 
 use cmbd::{EmbedOptions, Embedder, Format, PromptScheme, VectorSet, read_set, write_set};
-use cmbd_conformance::{agreement, fixtures, neighbours, queries, reference, relevance};
+use cmbd_conformance::{
+    agreement, cloud_reference, fixtures, neighbours, queries, reference, relevance,
+};
 use cmbd_local::{LocalEmbedder, Variant};
 use std::time::Instant;
 
@@ -48,6 +50,10 @@ fn main() {
             let e = LocalEmbedder::from_dir(&args[1], variant(&args[2]), 4).unwrap();
             let v = embed_fixtures(&e);
             print_agreement(e.backend(), &agreement(&v, &reference().vectors, 10));
+            print_agreement(
+                &format!("{} vs Workers AI", e.backend()),
+                &agreement(&v, &cloud_reference().vectors, 10),
+            );
             if let Some(out) = args.get(3) {
                 std::fs::write(out, write_set(&v).unwrap()).unwrap();
             }
@@ -183,6 +189,43 @@ fn main() {
                 println!(
                     "  {b:11} {s:5}: docs cos mean {:.5} min {:.5} overlap {:.3} | queries cos mean {:.5} min {:.5}",
                     ad.cos_mean, ad.cos_min, ad.overlap_mean, aq.cos_mean, aq.cos_min
+                );
+            }
+        }
+        Some("cfprompt") => {
+            // cfprompt MODEL_DIR: does Workers AI apply a prompt of its own? Cosine of the
+            // recorded Workers AI vectors with fp32 vectors made under each prefix.
+            let cloud = cloud_reference().vectors;
+            let e = LocalEmbedder::from_dir(&args[1], Variant::Fp32, 4).unwrap();
+            let f = fixtures();
+            let t: Vec<&str> = f.iter().map(|x| x.text.as_str()).collect();
+            for p in cmbd::Prompt::ALL {
+                let v = e
+                    .embed(
+                        &t,
+                        &EmbedOptions {
+                            prompt: p,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap()
+                    .vectors;
+                let c: Vec<f64> = v
+                    .iter()
+                    .zip(&cloud)
+                    .map(|(a, b)| {
+                        a.to_f32()
+                            .iter()
+                            .zip(b.to_f32())
+                            .map(|(x, y)| f64::from(*x) * f64::from(y))
+                            .sum()
+                    })
+                    .collect();
+                println!(
+                    "  fp32 {:19} vs Workers AI: cos mean {:.5} min {:.5}",
+                    p.id(),
+                    c.iter().sum::<f64>() / 50.0,
+                    c.iter().cloned().fold(1.0, f64::min)
                 );
             }
         }

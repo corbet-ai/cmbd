@@ -195,13 +195,10 @@ scheme on both sides):
 | q4 | none | 0.98514 / 0.97954 | 0.922 | 0.99160 / 0.98184 |
 | q4 | card | 0.98438 / 0.97699 | 0.936 | 0.98971 / 0.97328 |
 
-Quantisation error is the same size under both schemes. Not measured: the
-Cloudflare backend under either scheme (needs a token; `cmbd-bench cloudflare`
-embeds with no prefix, so run it a second time with the card prefixes added to
-compare). An earlier partial comparison against recorded Workers AI vectors
-gave mean cosine 0.983 (q4f16) for unprefixed text and 0.849 for the `Document`
-prefix, which suggests Workers AI is served unprefixed; the prefix is applied
-by cmbd on the client, so a `card` scheme works on Workers AI too.
+Quantisation error is the same size under both schemes. Workers AI under the card scheme was not measured (its recorded vectors are
+unprefixed), but it embeds exactly the text it is given (see the Workers AI
+section), so the prefix applied by cmbd on the client gives it the same
+behaviour as the local backends.
 
 ## Backends
 
@@ -261,21 +258,33 @@ What works where (measured, onnxruntime-web 1.31 as bundled by transformers.js 4
 
 | Build | Download | Node native (`cpu`) | WASM (onnxruntime-web) | WebGPU |
 | --- | --- | --- | --- | --- |
-| `q4` | 207 MB | passes the suite | **fails**: `GatherBlockQuantized` has no WASM kernel | not verified (see below) |
-| `q8` | 346 MB | passes | **fails**: same op | not verified |
-| `q4f16` | 190 MB | passes | **fails**: same op | kernel exists, needs `shader-f16` (see below) |
-| `fp16` | 575 MB | passes | **works**, cos 1.0000 | needs `shader-f16` |
+| `q4` | 207 MB | passes the suite | **fails**: `GatherBlockQuantized` has no WASM kernel | **works**, cos mean 0.98514 (identical to Rust q4) |
+| `q8` | 346 MB | passes | **fails**: same op | not run |
+| `q4f16` | 190 MB | passes | **fails**: same op | **works** on a GPU with `shader-f16`, cos mean 0.98516 |
+| `fp16` | 575 MB | passes | **works**, cos 1.0000 | not run |
 | `fp32` | 1.12 GB | passes | not run (too large to be useful in a page) | not run |
 
 So the WASM fallback today means the **fp16 build, a 575 MB download**; the
-WebGPU path should use `q4f16` (the default there, 190 MB). That is the cost of
-the fallback and the reason to prefer native or server embedding where a page
-does not need to embed locally. WebGPU could not be verified for lack of a real
-GPU in the build environment (CPU only by instruction): in headless Chromium
-the only WebGPU adapter is SwiftShader, which lacks `shader-f16`; `q4f16`
-loads there and fails exactly at that feature check, the `q4` WebGPU run did not
-finish within the emulation budget. Run `packages/cmbd-web/test/browser.mjs`
-on a machine with a GPU to close this.
+WebGPU path uses `q4f16` (the default there, 190 MB; `q4`, 207 MB, also works
+on WebGPU). That is the cost of the fallback and the reason to prefer native or
+server embedding where a page does not need to embed locally.
+
+WebGPU, verified in headless Chromium on a real GPU (AMD RX 6800, RADV/Vulkan
+through ANGLE, adapter `rdna-2`, `shader-f16` available; the GPU was shared
+with other work, so figures are indicative). `CMBD_WEB_GPU=real node
+test/browser.mjs "dtype=q4f16&device=webgpu&n=50"`:
+
+| Build | Load (cached files) | 50 texts, batches of 8 | One 12-token query | One text of about 450 tokens | cos mean / min vs fp32 reference |
+| --- | --- | --- | --- | --- | --- |
+| q4f16 | 1.7 s | 548 ms | 24.5 ms | 42 ms | 0.98516 / 0.97982 |
+| q4 | 1.7 s | 595 ms | 21.9 ms | 46 ms | 0.98514 / 0.97954 |
+
+The agreement equals the Rust ONNX q4/q4f16 figures: same weights, same result
+on another engine. Long texts are about 8x faster than one CPU core in Rust
+(42 ms against 1,079 ms for 403 tokens). Without a GPU, headless Chromium falls
+back to SwiftShader, which lacks `shader-f16`; `q4f16` then fails at that check.
+The default `test/browser.mjs` flags use SwiftShader; set `CMBD_WEB_GPU=real`
+for the machine GPU.
 
 A Rust-to-wasm path (candle) is not competitive: candle lacks the model (see
 above), so there is nothing to compile.
@@ -327,22 +336,52 @@ cargo run --release -p cmbd-conformance --bin cmbd-bench -- compare my.cmbv     
 
 `CMBD_MODEL_CACHE` sets the model directory (default `~/.cache/cmbd`).
 
-### Manual step: Cloudflare against the reference
+### Recorded Workers AI reference, and how to re-record it
 
-No recorded Workers AI reference exists, so the Cloudflare comparison needs a
-token and spends a little (well under 1 Neuron for the 50 texts, about 20,000 characters):
+`fixtures/reference/cloudflare.cmbv` holds real Workers AI vectors
+(`@cf/google/embeddinggemma-2`, no prompt) for the 50 texts, recorded
+2026-11-20 with the step below. Metered cost of that run: **0.56 Neurons** for
+all 50 texts. Against the fp32 reference: cosine mean 0.99999, min 0.99998,
+top-10 overlap mean 0.996, min 0.9. So Workers AI serves the full-precision
+model, and the local builds can be checked against real cloud vectors; the
+conformance test asserts both references (see the table above, the "vs Workers
+AI" figures are within 0.0001 of the fp32 ones).
+
+| Build | vs Workers AI: cos mean / min | top-10 overlap mean / min |
+| --- | --- | --- |
+| fp32 | 0.99999 / 0.99998 | 0.996 / 0.9 |
+| q8 | 0.99993 / 0.99985 | 0.996 / 0.9 |
+| q4 | 0.98513 / 0.97944 | 0.922 / 0.8 |
+| q4f16 | 0.98516 / 0.97965 | 0.918 / 0.8 |
+
+Does Workers AI apply a task prompt of its own? No: cosine of the recorded
+vectors with fp32 vectors made under each prefix (`cmbd-bench cfprompt`):
+
+| fp32 prefix | cos mean | cos min |
+| --- | --- | --- |
+| **none** | **0.99999** | **0.99998** |
+| search_query | 0.889 | 0.842 |
+| question_answering | 0.889 | 0.829 |
+| fact_checking | 0.886 | 0.840 |
+| code_retrieval | 0.895 | 0.854 |
+| document | 0.867 | 0.813 |
+| classification | 0.830 | 0.775 |
+| clustering | 0.846 | 0.811 |
+| sentence_similarity | 0.791 | 0.749 |
+
+Workers AI embeds exactly the text it is given, so the prompt scheme is entirely
+the caller's (cmbd applies it client-side on every backend).
+
+To re-record (spends under 1 Neuron). Run the **built binary directly**: under a
+credential-hiding wrapper such as `cargo run` the variables are not visible.
 
 ```sh
-CF_ACCOUNT_ID=... CF_API_TOKEN=... cargo run --release -p cmbd-conformance --bin cmbd-bench -- cloudflare cf.cmbv
+cargo build --release -p cmbd-conformance
+CF_ACCOUNT_ID=... CF_API_TOKEN=... target/release/cmbd-bench cloudflare cf.cmbv
 ```
 
-It prints the metered cost and the same agreement figures against the local
-full-precision reference and writes `cf.cmbv`. Expect cosine near 1.0 if
-Workers AI serves the same weights at full precision; record the result here
-once it has been run. An earlier partial comparison (q4f16 against recorded
-Workers AI vectors) gave mean cosine 0.983 with no prefix and 0.849 with the
-`Document` prefix, so Workers AI appears to embed unprefixed text, which is
-why `none` is our default.
+It prints the metered cost and the agreement against the fp32 reference and
+writes `cf.cmbv`; replace `fixtures/reference/cloudflare.cmbv` only on purpose.
 
 ## Measurements
 

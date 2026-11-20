@@ -7,7 +7,7 @@
 //! smallest download); thresholds are measured, see README "Conformance".
 
 use cmbd::{EmbedOptions, Embedder, Format, Prompt};
-use cmbd_conformance::{agreement, fixtures, neighbours, reference};
+use cmbd_conformance::{agreement, cloud_reference, fixtures, neighbours, reference};
 use cmbd_local::{LocalEmbedder, Variant};
 use std::path::PathBuf;
 
@@ -48,13 +48,20 @@ fn agrees_with_the_reference() {
     for v in variants() {
         let e = LocalEmbedder::download(cache(), v, 4).expect("model");
         let out = e.embed(&texts(&f), &EmbedOptions::default()).unwrap();
-        let a = agreement(&out.vectors, &r.vectors, 10);
-        let (cmin, cmean, omean, omin) = thresholds(v);
-        println!("{}: {a:?}", e.backend());
-        assert!(a.cos_min >= cmin, "{:?}: cos_min {a:?}", v);
-        assert!(a.cos_mean >= cmean, "{:?}: cos_mean {a:?}", v);
-        assert!(a.overlap_mean >= omean, "{:?}: overlap_mean {a:?}", v);
-        assert!(a.overlap_min >= omin, "{:?}: overlap_min {a:?}", v);
+        // Against the full-precision local reference and against recorded
+        // Workers AI vectors (measured: Workers AI = fp32, cos 0.99999).
+        for (what, refset) in [("fp32 reference", &r), ("Workers AI", &cloud_reference())] {
+            let a = agreement(&out.vectors, &refset.vectors, 10);
+            let (cmin, cmean, omean, omin) = thresholds(v);
+            println!("{} vs {what}: {a:?}", v.backend());
+            assert!(a.cos_min >= cmin, "{v:?} vs {what}: cos_min {a:?}");
+            assert!(a.cos_mean >= cmean, "{v:?} vs {what}: cos_mean {a:?}");
+            assert!(
+                a.overlap_mean >= omean,
+                "{v:?} vs {what}: overlap_mean {a:?}"
+            );
+            assert!(a.overlap_min >= omin, "{v:?} vs {what}: overlap_min {a:?}");
+        }
         let p = out.vectors[0].provenance();
         assert_eq!(
             (p.model.as_str(), p.backend.as_str(), p.dims),
