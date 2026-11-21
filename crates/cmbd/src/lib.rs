@@ -11,6 +11,7 @@
 //! Backends live in sibling crates (`cmbd-cloudflare`, `cmbd-local`) and the
 //! browser package `packages/cmbd-web`.
 
+mod chars;
 mod chunk;
 mod error;
 mod file;
@@ -19,6 +20,10 @@ mod model;
 mod prompt;
 mod vector;
 
+pub use chars::{
+    CHAR_BOUNDS_VERSION, CHARS_PER_TOKEN, CharCounter, DEFAULT_CHARS_PER_TOKEN, MAX_TEXT_CHARS,
+    cap_text,
+};
 pub use chunk::{CHUNKER_VERSION, Chunk, ChunkConfig, TokenCounter, chunk};
 pub use error::{Error, Result};
 pub use file::{VectorSet, read_set, write_set};
