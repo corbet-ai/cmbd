@@ -142,6 +142,36 @@ pub fn fixtures() -> Vec<Fixture> {
     serde_json::from_str(TEXTS).expect("fixtures/texts.json")
 }
 
+/// The fixed list of 30 texts behind `fixtures/baseline/`: the first 28 fixture
+/// texts, a 12-token query, and one text of about 450 tokens (seven English
+/// fixtures joined by a space). Recorded before cmbd-local moved onto chws, so
+/// the port can be shown to give the same vectors.
+pub fn baseline_texts() -> Vec<String> {
+    let f = fixtures();
+    let mut texts: Vec<String> = f.iter().take(28).map(|x| x.text.clone()).collect();
+    texts.push("part time nurse job near Zurich with flexible weekend hours".into());
+    let long: Vec<&str> = [
+        "nurse-en",
+        "electrician-en",
+        "backend-en",
+        "accountant-en",
+        "bakery-en",
+        "driver-en",
+        "teacher-en",
+    ]
+    .iter()
+    .map(|id| {
+        f.iter()
+            .find(|x| x.id == *id)
+            .expect("fixture")
+            .text
+            .as_str()
+    })
+    .collect();
+    texts.push(long.join(" "));
+    texts
+}
+
 const CLOUD: &[u8] = include_bytes!("../../../fixtures/reference/cloudflare.cmbv");
 
 /// Recorded Workers AI vectors (`@cf/google/embeddinggemma-2`, no prompt) for

@@ -4,3 +4,4 @@ dependency-metadata.json
 __pycache__/
 /result
 node_modules/
+/.cache/

@@ -1,0 +1,30 @@
+## run 1
+cuda: not available in this build
+webgpu: chosen (canary cosine 0.97792, bar 0.95)
+request auto: running on webgpu
+opened in 1.93 s (all attempts, canary included)
+  cuda NotCompiled in 0.00 s
+  webgpu Chosen("canary cosine 0.97792, bar 0.95") in 1.30 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s
+## run 2
+cuda: not available in this build
+webgpu: chosen (canary cosine 0.97792, bar 0.95)
+request auto: running on webgpu
+opened in 1.10 s (all attempts, canary included)
+  cuda NotCompiled in 0.00 s
+  webgpu Chosen("canary cosine 0.97792, bar 0.95") in 0.53 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s
+## run 3
+cuda: not available in this build
+webgpu: chosen (canary cosine 0.97792, bar 0.95)
+request auto: running on webgpu
+opened in 1.26 s (all attempts, canary included)
+  cuda NotCompiled in 0.00 s
+  webgpu Chosen("canary cosine 0.97792, bar 0.95") in 0.65 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s
