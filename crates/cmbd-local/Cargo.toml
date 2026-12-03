@@ -1,6 +1,6 @@
 [package]
 name = "cmbd-local"
-description = "cmbd backend: EmbeddingGemma 2 on ONNX Runtime, CPU, for servers and desktops"
+description = "cmbd backend: EmbeddingGemma 2 on ONNX Runtime, on the best hardware the device has (GPU, NPU or CPU)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,12 +9,41 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-default = ["download"]
+# Default: the CPU, with first-run model download and the prebuilt static ONNX
+# Runtime: a binary that needs nothing beside it but libc and libstdc++.
+# Accelerators are opt-in, one line in the application's Cargo.toml:
+#   cmbd-local = { ..., features = ["webgpu"] }
+# `webgpu` covers AMD, Intel and NVIDIA GPUs through Vulkan (Linux), Direct3D
+# 12 (Windows) and Metal (macOS) and needs `libwebgpu_dawn` (12 MB) beside the
+# binary, see docs/accelerators.md. It builds on x86_64 Linux, x86_64 Windows
+# and aarch64 macOS, the targets ONNX Runtime ships a WebGPU build for.
+default = ["download", "static-runtime"]
 # First-run model download from Hugging Face (ureq + rustls).
 download = ["dep:ureq"]
 
+# Execution providers. A prebuilt ONNX Runtime carries a fixed set of them (see
+# docs/accelerators.md), so on Linux the sets below are alternatives: build one
+# of `webgpu`, `openvino`, `migraphx`, `cuda` (+`tensorrt`), or use `load-dynamic`
+# with an ONNX Runtime library that has several.
+webgpu = ["ort/webgpu"]
+cuda = ["ort/cuda"]
+tensorrt = ["ort/tensorrt"]
+directml = ["ort/directml"]
+coreml = ["ort/coreml"]
+openvino = ["ort/openvino"]
+migraphx = ["ort/migraphx"]
+qnn = ["ort/qnn"]
+
+# Do not link ONNX Runtime; load `libonnxruntime` at run time (set
+# `ORT_DYLIB_PATH`). Needed to carry several execution providers in one build.
+load-dynamic = ["ort/load-dynamic"]
+# Fetch the prebuilt static ONNX Runtime at build time (default). Disable it
+# together with `load-dynamic`, or to link your own build with `ORT_LIB_LOCATION`.
+static-runtime = ["ort/download-binaries", "ort/tls-rustls", "ort/copy-dylibs"]
+
 [dependencies]
 cmbd.workspace = true
-ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std"] }
+serde_json.workspace = true
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }

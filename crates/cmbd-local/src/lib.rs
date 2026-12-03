@@ -1,21 +1,56 @@
 // SPDX-License-Identifier: LGPL-3.0-only WITH LGPL-3.0-linking-exception
 // Copyright 2026 Julian Y. Richard Corbet
 
-//! cmbd backend: EmbeddingGemma 2 on ONNX Runtime (CPU).
+//! cmbd backend: EmbeddingGemma 2 on ONNX Runtime, on the best hardware the
+//! device has.
 //!
 //! Model files come from the `onnx-community/embeddinggemma-2-ONNX`
 //! repository (Apache-2.0, converted from the official checkpoint). Pick a
 //! [`Variant`]; [`LocalEmbedder::download`] fetches the files on first use
 //! into a cache directory, [`LocalEmbedder::from_dir`] opens a directory that
-//! already holds them (`tokenizer.json` and `onnx/model*.onnx[_data]`).
+//! already holds them (`tokenizer.json` and `onnx/model*.onnx[_data]`). Both
+//! run on the CPU, as they always did.
+//!
+//! The device-aware calls are [`LocalEmbedder::open`] and
+//! [`LocalEmbedder::download_with`] with [`Options`]: the default request is
+//! `auto`, which probes the machine, takes the best accelerator that opens and
+//! passes the [canary](canary) (its vectors agree with full precision), and
+//! falls back step by step to the CPU. [`LocalEmbedder::selection`] says what
+//! was chosen and why every earlier candidate was not. All of the choosing is
+//! in [`select`]; the order is in [`device`].
+//!
+//! ```ignore
+//! // Compiled as `examples/auto.rs`; not a doctest because the process needs
+//! // the model files and, with the WebGPU build, `libwebgpu_dawn` on its path.
+//! use cmbd::{Embedder, EmbedOptions};
+//! use cmbd_local::{LocalEmbedder, Options, Variant};
+//!
+//! let e = LocalEmbedder::download_with(
+//!     "/var/cache/cmbd",
+//!     Variant::Q4,
+//!     &Options::default().device("auto".parse().unwrap()),
+//! )?;
+//! println!("{}", e.selection().why()); // e.g. "webgpu: chosen (canary cosine 0.98...)"
+//! let v = e.embed(&["hello"], &EmbedOptions::default())?;
+//! # Ok::<(), cmbd::Error>(())
+//! ```
+
+pub mod canary;
+pub mod device;
+mod ort_backend;
+pub mod probe;
+pub mod select;
+
+pub use device::{Accelerator, DeviceRequest, Kind, Platform};
+pub use select::{Attempt, Backend, Outcome, Presence, Runner, Selection, select};
 
 use cmbd::{
     EMBEDDING_GEMMA_2, EmbedOptions, Embedded, Embedder, Error, ModelPreset, Result, finish,
 };
-use ort::session::{Session, builder::GraphOptimizationLevel};
-use ort::value::Tensor;
+use ort_backend::OrtBackend;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+#[cfg(feature = "download")]
+use std::sync::Mutex;
 use tokenizers::Tokenizer;
 
 /// Which build of the model to run.
@@ -58,7 +93,7 @@ impl Variant {
             .find(|v| v.backend().trim_start_matches("onnx-") == name)
     }
 
-    fn stem(self) -> &'static str {
+    pub(crate) fn stem(self) -> &'static str {
         match self {
             Variant::Fp32 => "model",
             Variant::Fp16 => "model_fp16",
@@ -86,96 +121,158 @@ impl Variant {
     }
 }
 
-static ENV: OnceLock<std::result::Result<ort::environment::Environment, String>> = OnceLock::new();
-
-/// ONNX Runtime allows one environment per process; cmbd creates it on first
-/// use. An application that creates its own `ort` environment first must do
-/// so before opening a `LocalEmbedder` and gets an error here.
-fn env() -> Result<&'static ort::environment::Environment> {
-    ENV.get_or_init(|| {
-        ort::environment::init()
-            .with_name("cmbd")
-            .with_telemetry(false)
-            .build()
-            .map_err(|e| e.to_string())
-    })
-    .as_ref()
-    .map_err(|e| Error::Backend(e.clone()))
-}
-
 fn be(e: impl std::fmt::Display) -> Error {
     Error::Backend(e.to_string())
+}
+
+/// How to open the model: on which device, with how many threads.
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// What to run on. Default [`DeviceRequest::Auto`].
+    pub device: DeviceRequest,
+    /// Intra-op threads of the CPU provider (0 lets the runtime decide).
+    pub threads: usize,
+    /// Run the canary on every accelerator before choosing it (default). Turn
+    /// off only to measure the cost of the check.
+    pub verify: bool,
+    /// Write an ONNX Runtime profile with this file name prefix; read it with
+    /// [`LocalEmbedder::end_profile`].
+    pub profile: Option<PathBuf>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            device: DeviceRequest::Auto,
+            threads: 0,
+            verify: true,
+            profile: None,
+        }
+    }
+}
+
+impl Options {
+    pub fn device(mut self, device: DeviceRequest) -> Self {
+        self.device = device;
+        self
+    }
+    pub fn threads(mut self, threads: usize) -> Self {
+        self.threads = threads;
+        self
+    }
+    pub fn verify(mut self, verify: bool) -> Self {
+        self.verify = verify;
+        self
+    }
+    pub fn profile(mut self, prefix: impl Into<PathBuf>) -> Self {
+        self.profile = Some(prefix.into());
+        self
+    }
 }
 
 pub struct LocalEmbedder {
     variant: Variant,
     preset: ModelPreset,
     tokenizer: Tokenizer,
-    session: Mutex<Session>,
-    pad_id: i64,
+    runner: Box<dyn Runner>,
+    selection: Selection,
     max_batch: usize,
 }
 
+/// Token ids of `text` for `tokenizer`, cut at `limit` (and the model's window).
+fn tokenize(
+    tokenizer: &Tokenizer,
+    preset: &ModelPreset,
+    text: &str,
+    limit: Option<u32>,
+) -> Result<Vec<i64>> {
+    let enc = tokenizer.encode(text, true).map_err(be)?;
+    let max = limit.unwrap_or(preset.max_tokens).min(preset.max_tokens) as usize;
+    Ok(enc.get_ids().iter().take(max).map(|&i| i as i64).collect())
+}
+
 impl LocalEmbedder {
-    /// Open a model directory laid out like the Hugging Face repository.
-    /// `threads` is the intra-op thread count (0 lets the runtime decide).
+    /// Open a model directory laid out like the Hugging Face repository, on
+    /// the CPU. `threads` is the intra-op thread count (0 lets the runtime
+    /// decide). Unchanged since before device selection existed; use
+    /// [`LocalEmbedder::open`] for a GPU or an NPU.
     pub fn from_dir(dir: impl AsRef<Path>, variant: Variant, threads: usize) -> Result<Self> {
-        let dir = dir.as_ref();
-        let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(be)?;
-        let pad_id = tokenizer.token_to_id("<pad>").unwrap_or(0) as i64;
-        let mut builder = Session::builder(env()?).map_err(be)?;
-        builder = builder
-            .with_optimization_level(GraphOptimizationLevel::Level3)
-            .map_err(be)?;
-        if threads > 0 {
-            builder = builder.with_intra_threads(threads).map_err(be)?;
-        }
-        builder = builder.with_inter_threads(1).map_err(be)?;
-        let session = builder
-            .commit_from_file(dir.join("onnx").join(format!("{}.onnx", variant.stem())))
-            .map_err(be)?;
-        Ok(Self {
+        Self::open(
+            dir,
             variant,
-            preset: EMBEDDING_GEMMA_2,
-            tokenizer,
-            session: Mutex::new(session),
-            pad_id,
-            max_batch: 8,
-        })
+            &Options {
+                device: DeviceRequest::Only(Accelerator::Cpu),
+                threads,
+                verify: false,
+                profile: None,
+            },
+        )
     }
 
-    /// Fetch missing model files into `cache` (a directory), then open it.
-    /// Files are checked by size; a partial download is never left in place.
+    /// Open a model directory on the device `options` ask for. See the crate
+    /// documentation. Fails only for a strict request ([`DeviceRequest::Only`])
+    /// that cannot be served, or when not even the CPU can run the model; the
+    /// error then holds the reason for every attempt.
+    pub fn open(dir: impl AsRef<Path>, variant: Variant, options: &Options) -> Result<Self> {
+        let dir = dir.as_ref();
+        let preset = EMBEDDING_GEMMA_2;
+        let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(be)?;
+        let pad_id = tokenizer.token_to_id("<pad>").unwrap_or(0) as i64;
+        let backend = OrtBackend {
+            dir: dir.to_path_buf(),
+            variant,
+            threads: options.threads,
+            pad_id,
+            platform: Platform::current(),
+            profile: options.profile.clone(),
+        };
+        let bar = canary::bar(variant);
+        let verify = options.verify;
+        let check = |r: &dyn Runner| -> std::result::Result<String, String> {
+            if !verify {
+                return Ok("not verified".into());
+            }
+            let canary = canary::canary();
+            let ids: Vec<Vec<i64>> = canary
+                .texts
+                .iter()
+                .map(|t| tokenize(&tokenizer, &preset, t, None).map_err(|e| e.to_string()))
+                .collect::<std::result::Result<_, _>>()?;
+            let batch: Vec<&[i64]> = ids.iter().map(Vec::as_slice).collect();
+            let got = r.run(&batch)?;
+            canary::check(canary, &got, bar)
+        };
+        match select(options.device, backend.platform, &backend, &check) {
+            Ok((runner, selection)) => Ok(Self {
+                variant,
+                preset,
+                tokenizer,
+                runner,
+                selection,
+                max_batch: 8,
+            }),
+            Err(selection) => Err(Error::Backend(selection.why())),
+        }
+    }
+
+    /// Fetch missing model files into `cache` (a directory), then open it on
+    /// the CPU. Files are checked by size; a partial download is never left in
+    /// place.
     #[cfg(feature = "download")]
     pub fn download(cache: impl AsRef<Path>, variant: Variant, threads: usize) -> Result<Self> {
-        static DOWNLOADING: Mutex<()> = Mutex::new(());
-        let _guard = DOWNLOADING.lock().unwrap_or_else(|p| p.into_inner());
-        let dir = cache.as_ref();
-        for (rel, size) in variant.files() {
-            let target: PathBuf = dir.join(&rel);
-            if std::fs::metadata(&target)
-                .map(|m| m.len() == size)
-                .unwrap_or(false)
-            {
-                continue;
-            }
-            std::fs::create_dir_all(target.parent().unwrap()).map_err(be)?;
-            let url = format!(
-                "https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/resolve/main/{rel}"
-            );
-            let resp = ureq::get(&url).call().map_err(be)?;
-            let part = target.with_extension(format!("part{}", std::process::id()));
-            let mut out = std::fs::File::create(&part).map_err(be)?;
-            let n = std::io::copy(&mut resp.into_body().into_reader(), &mut out).map_err(be)?;
-            if n != size {
-                let _ = std::fs::remove_file(&part);
-                return Err(Error::Backend(format!(
-                    "{rel}: got {n} bytes, expected {size}"
-                )));
-            }
-            std::fs::rename(&part, &target).map_err(be)?;
-        }
-        Self::from_dir(dir, variant, threads)
+        fetch(cache.as_ref(), variant)?;
+        Self::from_dir(cache, variant, threads)
+    }
+
+    /// Like [`LocalEmbedder::download`], then [`LocalEmbedder::open`] with `options`.
+    #[cfg(feature = "download")]
+    pub fn download_with(
+        cache: impl AsRef<Path>,
+        variant: Variant,
+        options: &Options,
+    ) -> Result<Self> {
+        fetch(cache.as_ref(), variant)?;
+        Self::open(cache, variant, options)
     }
 
     /// Texts per forward pass (default 8). Texts are sorted by length first.
@@ -188,54 +285,65 @@ impl LocalEmbedder {
         self.variant
     }
 
+    /// What was chosen and why: every accelerator tried, in order, with the
+    /// reason each earlier one was not used.
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    /// The accelerator running the model.
+    pub fn device(&self) -> Accelerator {
+        self.selection
+            .chosen
+            .expect("an opened embedder has a chosen accelerator")
+    }
+
+    /// The ONNX Runtime profile (JSON) of all runs so far, when
+    /// [`Options::profile`] was set.
+    pub fn end_profile(&self) -> Option<String> {
+        self.runner.end_profile()
+    }
+
     /// Number of tokens `text` has for this model (before any task prefix).
     pub fn count_tokens(&self, text: &str) -> usize {
         self.tokenize(text, None).map(|t| t.len()).unwrap_or(0)
     }
 
     fn tokenize(&self, text: &str, limit: Option<u32>) -> Result<Vec<i64>> {
-        let enc = self.tokenizer.encode(text, true).map_err(be)?;
-        let max = limit
-            .unwrap_or(self.preset.max_tokens)
-            .min(self.preset.max_tokens) as usize;
-        Ok(enc.get_ids().iter().take(max).map(|&i| i as i64).collect())
+        tokenize(&self.tokenizer, &self.preset, text, limit)
     }
+}
 
-    fn run(&self, batch: &[&Vec<i64>]) -> Result<Vec<Vec<f32>>> {
-        let b = batch.len();
-        let l = batch.iter().map(|t| t.len()).max().unwrap_or(0);
-        let mut ids = vec![self.pad_id; b * l];
-        let mut mask = vec![0i64; b * l];
-        for (i, t) in batch.iter().enumerate() {
-            ids[i * l..i * l + t.len()].copy_from_slice(t);
-            mask[i * l..i * l + t.len()].fill(1);
+/// Download the files of `variant` into `dir` (size-checked, atomic rename).
+#[cfg(feature = "download")]
+fn fetch(dir: &Path, variant: Variant) -> Result<()> {
+    static DOWNLOADING: Mutex<()> = Mutex::new(());
+    let _guard = DOWNLOADING.lock().unwrap_or_else(|p| p.into_inner());
+    for (rel, size) in variant.files() {
+        let target: PathBuf = dir.join(&rel);
+        if std::fs::metadata(&target)
+            .map(|m| m.len() == size)
+            .unwrap_or(false)
+        {
+            continue;
         }
-        let empty = || Tensor::from_array(([0usize, 512], Vec::<f32>::new())).map_err(be);
-        let mut session = self
-            .session
-            .lock()
-            .map_err(|_| be("session lock poisoned"))?;
-        let outputs = session
-            .run(ort::inputs![
-                "input_ids" => Tensor::from_array(([b, l], ids)).map_err(be)?,
-                "attention_mask" => Tensor::from_array(([b, l], mask)).map_err(be)?,
-                "image_features" => empty()?,
-                "video_features" => empty()?,
-                "audio_features" => empty()?,
-            ])
-            .map_err(be)?;
-        let (shape, data) = outputs["sentence_embedding"]
-            .try_extract_tensor::<f32>()
-            .map_err(be)?;
-        let w = *shape.last().ok_or_else(|| be("scalar output"))? as usize;
-        if data.len() != b * w {
-            return Err(be(format!(
-                "output has {} values for {b} texts",
-                data.len()
+        std::fs::create_dir_all(target.parent().unwrap()).map_err(be)?;
+        let url = format!(
+            "https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/resolve/main/{rel}"
+        );
+        let resp = ureq::get(&url).call().map_err(be)?;
+        let part = target.with_extension(format!("part{}", std::process::id()));
+        let mut out = std::fs::File::create(&part).map_err(be)?;
+        let n = std::io::copy(&mut resp.into_body().into_reader(), &mut out).map_err(be)?;
+        if n != size {
+            let _ = std::fs::remove_file(&part);
+            return Err(Error::Backend(format!(
+                "{rel}: got {n} bytes, expected {size}"
             )));
         }
-        Ok(data.chunks_exact(w).map(<[f32]>::to_vec).collect())
+        std::fs::rename(&part, &target).map_err(be)?;
     }
+    Ok(())
 }
 
 impl Embedder for LocalEmbedder {
@@ -256,8 +364,8 @@ impl Embedder for LocalEmbedder {
         order.sort_by_key(|&i| tokens[i].len());
         let mut raw: Vec<Option<Vec<f32>>> = vec![None; texts.len()];
         for group in order.chunks(self.max_batch) {
-            let batch: Vec<&Vec<i64>> = group.iter().map(|&i| &tokens[i]).collect();
-            for (&i, v) in group.iter().zip(self.run(&batch)?) {
+            let batch: Vec<&[i64]> = group.iter().map(|&i| tokens[i].as_slice()).collect();
+            for (&i, v) in group.iter().zip(self.runner.run(&batch).map_err(be)?) {
                 raw[i] = Some(v);
             }
         }
