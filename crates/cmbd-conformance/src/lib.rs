@@ -6,6 +6,7 @@
 //! agreement and top-k neighbour overlap.
 
 use cmbd::{Vector, VectorSet, read_set};
+use cmbd_local::Variant;
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone, Debug)]
@@ -30,6 +31,67 @@ const QUERIES: &str = include_str!("../../../fixtures/queries.json");
 /// are the fixture texts whose id starts with `role-`.
 pub fn queries() -> Vec<Query> {
     serde_json::from_str(QUERIES).expect("fixtures/queries.json")
+}
+
+/// The bar a build of the model must clear against both references, on every
+/// device: a little below what was measured (README, "Conformance"), so drift
+/// is caught and noise is not. A device whose vectors fall below it is
+/// refused, whatever its speed.
+#[derive(Debug, Clone, Copy)]
+pub struct Bar {
+    pub cos_min: f64,
+    pub cos_mean: f64,
+    pub overlap_mean: f64,
+    pub overlap_min: f64,
+}
+
+impl Bar {
+    /// Whether `a` clears the bar; `Err` names the first measure that does not.
+    pub fn check(&self, a: &Agreement) -> Result<(), String> {
+        let rows = [
+            ("cos_min", a.cos_min, self.cos_min),
+            ("cos_mean", a.cos_mean, self.cos_mean),
+            ("overlap_mean", a.overlap_mean, self.overlap_mean),
+            ("overlap_min", a.overlap_min, self.overlap_min),
+        ];
+        for (name, got, want) in rows {
+            if got < want {
+                return Err(format!("{name} {got:.5} below the bar {want} ({a:?})"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Which recorded vectors a build is compared with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reference {
+    /// `fixtures/reference/embeddinggemma-2.fp32.cmbv`, the full-precision model on the CPU.
+    Fp32,
+    /// `fixtures/reference/cloudflare.cmbv`, recorded from Workers AI.
+    WorkersAi,
+}
+
+/// The bar for `v` against `against`.
+///
+/// Against Workers AI the unquantised builds get a lower top-10 overlap bar than
+/// against the fp32 reference: the recorded Workers AI vectors differ from the
+/// fp32 ones by cosine 0.99999 (mean) and the top-10 overlap, which a single
+/// near-tie at the tenth place flips, measures 0.996 (min 0.9), the same for fp32
+/// and fp16 on every device. The quantised bars already sit far below that.
+pub fn bar(v: Variant, against: Reference) -> Bar {
+    let (cos_min, cos_mean, overlap_mean, overlap_min) = match (v, against) {
+        (Variant::Fp32 | Variant::Fp16, Reference::Fp32) => (0.9999, 0.9999, 0.999, 0.99),
+        (Variant::Fp32 | Variant::Fp16, Reference::WorkersAi) => (0.9999, 0.9999, 0.99, 0.8),
+        (Variant::Q8, _) => (0.998, 0.999, 0.97, 0.8),
+        (Variant::Q4 | Variant::Q4F16, _) => (0.97, 0.98, 0.88, 0.7),
+    };
+    Bar {
+        cos_min,
+        cos_mean,
+        overlap_mean,
+        overlap_min,
+    }
 }
 
 /// Retrieval quality of query vectors against document vectors.

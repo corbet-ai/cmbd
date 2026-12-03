@@ -7,7 +7,9 @@
 //! smallest download); thresholds are measured, see README "Conformance".
 
 use cmbd::{EmbedOptions, Embedder, Format, Prompt};
-use cmbd_conformance::{agreement, cloud_reference, fixtures, neighbours, reference};
+use cmbd_conformance::{
+    Reference, agreement, bar, cloud_reference, fixtures, neighbours, reference,
+};
 use cmbd_local::{LocalEmbedder, Variant};
 use std::path::PathBuf;
 
@@ -27,16 +29,6 @@ fn variants() -> Vec<Variant> {
         .collect()
 }
 
-/// (min cosine, mean cosine, min mean-overlap, min single-text overlap), each
-/// a little below the measured value.
-fn thresholds(v: Variant) -> (f64, f64, f64, f64) {
-    match v {
-        Variant::Fp32 | Variant::Fp16 => (0.9999, 0.9999, 0.999, 0.99),
-        Variant::Q8 => (0.998, 0.999, 0.97, 0.8),
-        Variant::Q4 | Variant::Q4F16 => (0.97, 0.98, 0.88, 0.7),
-    }
-}
-
 fn texts(f: &[cmbd_conformance::Fixture]) -> Vec<&str> {
     f.iter().map(|x| x.text.as_str()).collect()
 }
@@ -50,17 +42,15 @@ fn agrees_with_the_reference() {
         let out = e.embed(&texts(&f), &EmbedOptions::default()).unwrap();
         // Against the full-precision local reference and against recorded
         // Workers AI vectors (measured: Workers AI = fp32, cos 0.99999).
-        for (what, refset) in [("fp32 reference", &r), ("Workers AI", &cloud_reference())] {
+        for (what, against, refset) in [
+            ("fp32 reference", Reference::Fp32, &r),
+            ("Workers AI", Reference::WorkersAi, &cloud_reference()),
+        ] {
             let a = agreement(&out.vectors, &refset.vectors, 10);
-            let (cmin, cmean, omean, omin) = thresholds(v);
             println!("{} vs {what}: {a:?}", v.backend());
-            assert!(a.cos_min >= cmin, "{v:?} vs {what}: cos_min {a:?}");
-            assert!(a.cos_mean >= cmean, "{v:?} vs {what}: cos_mean {a:?}");
-            assert!(
-                a.overlap_mean >= omean,
-                "{v:?} vs {what}: overlap_mean {a:?}"
-            );
-            assert!(a.overlap_min >= omin, "{v:?} vs {what}: overlap_min {a:?}");
+            bar(v, against)
+                .check(&a)
+                .unwrap_or_else(|why| panic!("{v:?} vs {what}: {why}"));
         }
         let p = out.vectors[0].provenance();
         assert_eq!(
