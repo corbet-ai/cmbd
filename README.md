@@ -12,7 +12,7 @@ License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
 | `crates/cmbd` | Core (includes `chunk`: token-aware, section-aware chunking of long texts, `CHUNKER_VERSION`): `Embedder`, `Vector`, `Provenance`, compatibility rules, Matryoshka truncation, int8/f16 conversion, `.cmbv` vector files, model preset, prompts, cost `Meter` hook |
 | `crates/cmbd-cloudflare` | Backend: Cloudflare Workers AI over REST, metered cost on every result |
 | `crates/cmbd-tokens` | The EmbeddingGemma 2 tokenizer as a `TokenCounter` (no ONNX runtime); length is always counted in tokens |
-| `crates/cmbd-local` | Backend: ONNX Runtime (`ort`), CPU, for servers and desktops; first-run model download |
+| `crates/cmbd-local` | Backend: ONNX Runtime (`ort`) on the best hardware the device has (GPU, NPU or CPU, chosen and checked at run time, see `docs/accelerators.md`); first-run model download |
 | `packages/cmbd-web` | Backend: browser and Node, transformers.js (WebGPU, WASM fallback), same provenance |
 | `crates/cmbd-conformance` | The suite: 50 fixture texts, 48 relevance queries, a recorded reference, agreement metrics, `cmbd-bench` |
 | `fixtures/` | `texts.json`, `reference/` (full-precision vectors), `golden/` (byte-exact shrunk/quantised sets) |
@@ -38,6 +38,20 @@ let query = embedder.embed(
     &EmbedOptions { prompt: Prompt::None, dims: Some(256), format: Format::Int8 },
 )?.vectors.remove(0);
 let score = query.cosine(&stored)?;          // refuses foreign vectors by provenance
+```
+
+On a GPU or NPU where the machine has one, otherwise the CPU (build with the
+`webgpu` feature; the vectors are the same on every device):
+
+```rust
+use cmbd_local::{LocalEmbedder, Options, Variant};
+
+let e = LocalEmbedder::download_with(
+    "/var/cache/cmbd",
+    Variant::Q4,
+    &Options::default().device("auto".parse()?),   // "auto" | "gpu" | "npu" | "cpu" | "webgpu" | ...
+)?;
+println!("{}", e.selection().why());               // what was chosen, and why not the others
 ```
 
 Same call against Workers AI, with a budget hook (`cmbd-cloudflare`):
@@ -223,11 +237,22 @@ local mock (`crates/cmbd-cloudflare/tests/mock.rs`); no test spends Neurons.
 ### Local ONNX (`cmbd-local`)
 
 Runs `onnx-community/embeddinggemma-2-ONNX` (Apache-2.0 conversion of the
-official checkpoint) on ONNX Runtime, CPU. Builds: `Fp32`, `Fp16`, `Q8`, `Q4`,
+official checkpoint) on ONNX Runtime. `from_dir` and `download` run on the CPU;
+`LocalEmbedder::open` and `download_with` take `Options::device` (`auto`, `gpu`,
+`npu`, `cpu` or one accelerator) and pick the best accelerator that opens and
+whose vectors pass a built-in canary, falling back step by step to the CPU; the
+choice and the reason for every earlier candidate are in `selection()`.
+`docs/accelerators.md` has the survey of methods, the conformance and speed per
+device (q4 on an AMD RX 6800 through WebGPU: 4.9 ms per passage against 64.5 ms
+on 4 CPU threads, vectors equal to the CPU's) and what a release must carry
+beside its binary. Builds: `Fp32`, `Fp16`, `Q8`, `Q4`,
 `Q4F16`. `LocalEmbedder::download(cache, variant, threads)` fetches the files
 (size-checked, atomic rename) on first use; `from_dir` opens an existing copy.
 `ort` is built with `download-binaries` (a static ONNX Runtime fetched at
-build time); only one ONNX Runtime environment exists per process.
+build time, feature `static-runtime`); only one ONNX Runtime environment exists
+per process. Accelerators are opt-in features (`webgpu`, `cuda`, `openvino`,
+`directml`, `coreml`, ...); the default build is the CPU and needs nothing
+beside the binary.
 
 Why ONNX Runtime and not the alternatives:
 
@@ -345,8 +370,11 @@ cargo run --release -p cmbd-conformance --bin cmbd-bench -- compare my.cmbv     
 all 50 texts. Against the fp32 reference: cosine mean 0.99999, min 0.99998,
 top-10 overlap mean 0.996, min 0.9. So Workers AI serves the full-precision
 model, and the local builds can be checked against real cloud vectors; the
-conformance test asserts both references (see the table above, the "vs Workers
-AI" figures are within 0.0001 of the fp32 ones).
+conformance test asserts both references (`cmbd_conformance::bar(variant,
+reference)`; against Workers AI the unquantised builds are held to a top-10
+overlap of 0.99 / 0.8, which is what they measure, see `docs/accelerators.md`).
+`tests/accel.rs` runs every accelerator that opens on the machine through the
+same bars.
 
 | Build | vs Workers AI: cos mean / min | top-10 overlap mean / min |
 | --- | --- | --- |
