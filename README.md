@@ -12,10 +12,10 @@ License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
 | `crates/cmbd` | Core (includes `chunk`: token-aware, section-aware chunking of long texts, `CHUNKER_VERSION`): `Embedder`, `Vector`, `Provenance`, compatibility rules, Matryoshka truncation, int8/f16 conversion, `.cmbv` vector files, model preset, prompts, cost `Meter` hook |
 | `crates/cmbd-cloudflare` | Backend: Cloudflare Workers AI over REST, metered cost on every result |
 | `crates/cmbd-tokens` | The EmbeddingGemma 2 tokenizer as a `TokenCounter` (no ONNX runtime); length is always counted in tokens |
-| `crates/cmbd-local` | Backend: ONNX Runtime (`ort`) on the best hardware the device has (GPU, NPU or CPU, chosen and checked at run time, see `docs/accelerators.md`); first-run model download |
+| `crates/cmbd-local` | Backend: EmbeddingGemma 2 on ONNX Runtime on the best hardware the device has (GPU, NPU or CPU, chosen and checked at run time, see `docs/accelerators.md`); first-run model download. Device selection, the model store and the ONNX Runtime providers are the common libraries `chws` and `cnnx` |
 | `packages/cmbd-web` | Backend: browser and Node, transformers.js (WebGPU, WASM fallback), same provenance |
 | `crates/cmbd-conformance` | The suite: 50 fixture texts, 48 relevance queries, a recorded reference, agreement metrics, `cmbd-bench` |
-| `fixtures/` | `texts.json`, `reference/` (full-precision vectors), `golden/` (byte-exact shrunk/quantised sets) |
+| `fixtures/` | `texts.json`, `reference/` (full-precision vectors), `golden/` (byte-exact shrunk/quantised sets), `baseline/` (30 texts per variant on the CPU and WebGPU, and timings, recorded before the move onto chws) |
 
 Nothing is published to crates.io or npm yet; the crates and the package are
 `publish = false` / `private`.
@@ -247,10 +247,11 @@ device (q4 on an AMD RX 6800 through WebGPU: 4.9 ms per passage against 64.5 ms
 on 4 CPU threads, vectors equal to the CPU's) and what a release must carry
 beside its binary. Builds: `Fp32`, `Fp16`, `Q8`, `Q4`,
 `Q4F16`. `LocalEmbedder::download(cache, variant, threads)` fetches the files
-(size-checked, atomic rename) on first use; `from_dir` opens an existing copy.
-`ort` is built with `download-binaries` (a static ONNX Runtime fetched at
-build time, feature `static-runtime`); only one ONNX Runtime environment exists
-per process. Accelerators are opt-in features (`webgpu`, `cuda`, `openvino`,
+(a pinned revision, checked against size and SHA-256, moved into place only
+when complete) on first use; `from_dir` opens an existing copy. ONNX Runtime
+is built with `download-binaries` through `cnnx` (a static ONNX Runtime fetched
+at build time, feature `static-runtime`); only one ONNX Runtime environment
+exists per process. Accelerators are opt-in features (`webgpu`, `cuda`, `openvino`,
 `directml`, `coreml`, ...); the default build is the CPU and needs nothing
 beside the binary.
 
@@ -360,7 +361,8 @@ CMBD_WEB_MODELS=<dir> node --test test/embed.test.js                # JS backend
 cargo run --release -p cmbd-conformance --bin cmbd-bench -- compare my.cmbv     # any backend's .cmbv vs reference
 ```
 
-`CMBD_MODEL_CACHE` sets the model directory (default `~/.cache/cmbd`).
+`CMBD_MODEL_CACHE` sets the model directory (default `$XDG_CACHE_HOME/cmbd`,
+else `~/.cache/cmbd`; `cmbd_local::default_cache_dir()`).
 
 ### Recorded Workers AI reference, and how to re-record it
 

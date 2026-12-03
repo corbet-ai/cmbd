@@ -15,6 +15,11 @@ cmbd-local = { path = "../cmbd-local", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+chws.workspace = true
+cnnx.workspace = true
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+
 [features]
 # The same selectable build features as cmbd-local, forwarded so one workspace
 # command can test any of the execution-provider builds.

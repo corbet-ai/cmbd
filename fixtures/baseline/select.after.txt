@@ -1,0 +1,30 @@
+## run 1
+cuda: not available in this build: cnnx was built without the `cuda` feature
+webgpu: chosen (1 cases, cosine 0.98234, largest difference 2.90e-2)
+cnnx (onnx), request auto: running on webgpu
+opened in 0.96 s (all attempts, canary included)
+  cuda NotCompiled("cnnx was built without the `cuda` feature") in 0.00 s
+  webgpu Chosen("1 cases, cosine 0.98234, largest difference 2.90e-2") in 0.37 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s
+## run 2
+cuda: not available in this build: cnnx was built without the `cuda` feature
+webgpu: chosen (1 cases, cosine 0.98234, largest difference 2.90e-2)
+cnnx (onnx), request auto: running on webgpu
+opened in 0.94 s (all attempts, canary included)
+  cuda NotCompiled("cnnx was built without the `cuda` feature") in 0.00 s
+  webgpu Chosen("1 cases, cosine 0.98234, largest difference 2.90e-2") in 0.38 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s
+## run 3
+cuda: not available in this build: cnnx was built without the `cuda` feature
+webgpu: chosen (1 cases, cosine 0.98234, largest difference 2.90e-2)
+cnnx (onnx), request auto: running on webgpu
+opened in 0.96 s (all attempts, canary included)
+  cuda NotCompiled("cnnx was built without the `cuda` feature") in 0.00 s
+  webgpu Chosen("1 cases, cosine 0.98234, largest difference 2.90e-2") in 0.38 s
+  openvino-npu NotNeeded in 0.00 s
+  openvino-gpu NotNeeded in 0.00 s
+  cpu NotNeeded in 0.00 s

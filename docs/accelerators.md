@@ -80,8 +80,8 @@ application can pass a setting through:
 
 `LocalEmbedder::selection()` returns the record: the request, the accelerator
 chosen, and every accelerator tried before it with the reason it was not used
-(`not available in this build`, `no such hardware found`, `failed to open: ...`,
-`refused, wrong vectors: ...`). `LocalEmbedder::device()` is the accelerator
+(`not available in this build: ...`, `no such hardware found`, `failed to open: ...`,
+`refused, wrong output: ...`). `LocalEmbedder::device()` is the accelerator
 running the model. `fell_back()` says whether the first choice was not used.
 
 The existing entry points are unchanged: `LocalEmbedder::from_dir` and
@@ -91,17 +91,24 @@ is the new route. Provenance does not depend on the device (`backend` stays
 
 ### The choosing, in one place
 
-`select::select(request, platform, backend, verify)` is the only code that
-decides. For each accelerator of the plan: not compiled in, skipped; no
+`select::select(request, platform, backend, model, options, verify)` is the only
+code that decides. It lives in the common library
+[chws](https://git.corbet.ch/corbet-ai/chws.git) together with the plan
+(`device`), the hardware look (`probe`) and the model store; `cmbd-local`
+re-exports them under their old paths (`cmbd_local::select`, `device`, `probe`).
+The ONNX Runtime providers, one per accelerator behind the feature that builds
+it, are chws's ONNX back end `cnnx`; the Cargo features of `cmbd-local` forward
+to it. For each accelerator of the plan: not compiled in, skipped; no
 hardware found by a cheap look (device nodes on Linux, nothing on Windows and
 macOS, where the accelerator is simply tried), skipped; otherwise opened and
 verified; a panic or an error is a recorded attempt. A forced accelerator is
 tried even when the look finds no hardware, and is the only one tried. The
-tests drive it with fake backends (`select.rs`: best wins and nothing after it
-is opened, step-by-step fallback with every reason, missing hardware skipped,
-class requests, forcing, a forced failure is an error and not a fallback, wrong
-vectors are refused, a panicking driver is a fallback), the plan and labels
-(`device.rs`) and the hardware look against a fake file tree (`probe.rs`).
+tests of that code (best wins and nothing after it is opened, step-by-step
+fallback with every reason, missing hardware skipped, class requests, forcing,
+a forced failure is an error and not a fallback, wrong output is refused, a
+panicking driver is a fallback, the plan and labels, the hardware look against
+a fake file tree) are chws's, driven there with fake back ends; the tests here
+run the real model (`tests/accel.rs`, `tests/devices.rs`).
 
 ### The canary: no silent wrong vectors
 
@@ -111,7 +118,11 @@ their known full-precision vectors (`crates/cmbd-local/canary/`). The bar is the
 smallest cosine over the four: fp32/fp16 0.999, q8 0.99, q4 and q4f16 0.95,
 far below what each build measures (below) and far above what a broken device
 returns (below 0.9, or not finite). An accelerator under the bar is *refused*
-and the next one is tried. The check costs about 0.1 s once per open. The
+and the next one is tried. The four texts go in one padded batch, so a device
+compiles one shape; chws's conformance kit compares the batch with the known
+vectors (the detail in `selection()` reads `1 cases, cosine 0.98234, largest
+difference 2.90e-2`, the cosine of the whole batch) and a relation holds every
+text to the bar on its own. The check costs about 0.1 s once per open. The
 conformance suite below is the full test, the canary the run-time guard.
 
 Seen on this machine with the Vulkan driver hidden
@@ -257,7 +268,8 @@ cache. Short query: 12 tokens. Long: 403 tokens. 50 passages: the fixtures
   the CPU); the first short embed then costs 49 to 93 ms and the first 403-token
   embed 37 to 97 ms (the WebGPU provider compiles its shaders on first use), the
   same call later 15 and 25 to 40 ms. `auto` on this machine, canary included:
-  the WebGPU attempt takes 0.91 s, the whole open 1.5 s.
+  the WebGPU attempt takes 0.4 s, the whole open 0.95 s (three runs, after the
+  move onto chws; before it 0.5 to 1.3 s and 1.1 to 1.9 s on a busier machine).
 * **Memory** (q4): CPU +546 MiB resident; WebGPU +402 MiB resident and +629 MiB
   of VRAM (q4f16 +408 MiB, q8 +762 MiB, fp16 +775 MiB). The VRAM returned to
   its starting value (210 MiB, the desktop's) when the process ended; the tool
@@ -391,13 +403,14 @@ The owner's direction is that `cmbd-local` should not exist and everything lives
 in `cmbd`. Nothing was restructured here, and the new code was placed so the
 move is mechanical:
 
-* The new modules (`device`, `select`, `probe`, `canary`, `ort_backend`) refer to
-  nothing but `cmbd` and `crate::Variant`; `ort_backend.rs` holds every ONNX
-  Runtime line; `select.rs`, `device.rs`, `probe.rs` and `canary.rs` do not use
-  ONNX Runtime at all.
+* `cmbd-local` holds only what is specific to the model: `Variant` and its
+  `packs.rs` (names, sizes, checksums), `runner.rs` (the model's inputs and
+  outputs as chws tensors) and `canary.rs`. Device selection, the hardware look,
+  the model store and every ONNX Runtime line are `chws` and `cnnx`, git
+  dependencies pinned by revision; no source file of this crate names `ort`.
 * The fold-in is: move `crates/cmbd-local/src/*`, `canary/`, `examples/` and
   `build.rs` to `crates/cmbd/src/local/` (as `cmbd::local`) behind a `local`
-  feature; make `ort`, `tokenizers`, `ureq` and `serde_json` optional
+  feature; make `chws`, `cnnx`, `tokenizers` and `serde_json` optional
   dependencies of `cmbd`; forward the provider features (`webgpu`, `cuda`, ...)
   from `cmbd`; point `cmbd-conformance` at `cmbd` with those features; rename
   `cmbd_local::` to `cmbd::local::` in the tests and tools. No logic changes.
@@ -431,7 +444,17 @@ CARGO_TARGET_DIR=target/cuda cargo build --release -p cmbd-conformance --no-defa
 CARGO_TARGET_DIR=target/chk  cargo check -p cmbd-local --target x86_64-pc-windows-msvc --no-default-features --features load-dynamic,webgpu,directml
 ```
 
-The model files used were fetched from `onnx-community/embeddinggemma-2-ONNX`
-(the repository's documented source, files `tokenizer.json` and `onnx/model*.onnx`
-with `_data` for `fp16`, `q4`, `q4f16`, `quantized` = q8) into the house model
-store at `embeddings/embeddinggemma-2-onnx/` and copied into the build tree.
+The model files are fetched by `LocalEmbedder::download` from
+`onnx-community/embeddinggemma-2-ONNX` at a pinned revision (files
+`tokenizer.json` and `onnx/model*.onnx` with `_data`; `quantized` = q8), each
+checked against its size and SHA-256 while it is written; they lie directly in
+the cache directory, as they always did, so an older cache is found as it is.
+
+Before `cmbd-local` moved onto chws the vectors of 30 fixed texts per variant
+were recorded on the CPU and on WebGPU (`fixtures/baseline/`, with the timings
+before and after: `speed.before.txt`, `speed.after.txt`, `select.*.txt`).
+`cargo test --release -p cmbd-conformance --test baseline` checks that the same
+device still gives the same vectors (cosine 1.00000), and `--test devices`
+runs chws's conformance kit (every accelerator against the CPU, the interface
+checks) against the real model. `cmbd-baseline record|check` writes and compares
+the recording.

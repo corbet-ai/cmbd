@@ -1,0 +1,142 @@
+ 19:50:51 up 13 days, 12:35,  3 users,  load average: 8.24, 9.37, 13.58
+## run 1 q4 cpu
+variant onnx-q4 device cpu load 0.86s short=12 tok long=403 tok
+  threads 4: open 0.74 s, first short 24 ms, first long 383 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 20.1 ms (min 18.3)
+  threads 4 long: median 386.9 ms (min 375.4)
+  threads 4 50 passages: median 3181 ms = 63.6 ms per passage
+  memory: RSS 546 MiB (+538 MiB over start), peak 546 MiB, VRAM +0 MiB (amdgpu only)
+## run 1 q4 webgpu
+variant onnx-q4 device webgpu load 0.91s short=12 tok long=403 tok
+  threads 4: open 0.85 s, first short 55 ms, first long 51 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 12.9 ms (min 12.5)
+  threads 4 long: median 31.8 ms (min 31.5)
+  threads 4 50 passages: median 238 ms = 4.8 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 459 MiB, VRAM +629 MiB (amdgpu only)
+## run 1 q4f16 cpu
+variant onnx-q4f16 device cpu load 0.91s short=12 tok long=403 tok
+  threads 4: open 1.08 s, first short 25 ms, first long 441 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 21.2 ms (min 19.8)
+  threads 4 long: median 443.6 ms (min 430.0)
+  threads 4 50 passages: median 3726 ms = 74.5 ms per passage
+  memory: RSS 522 MiB (+512 MiB over start), peak 522 MiB, VRAM +0 MiB (amdgpu only)
+## run 1 q4f16 webgpu
+variant onnx-q4f16 device webgpu load 0.87s short=12 tok long=403 tok
+  threads 4: open 0.82 s, first short 56 ms, first long 45 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 14.1 ms (min 13.9)
+  threads 4 long: median 27.0 ms (min 26.6)
+  threads 4 50 passages: median 215 ms = 4.3 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 460 MiB, VRAM +408 MiB (amdgpu only)
+## run 1 q8 cpu
+variant onnx-q8 device cpu load 0.70s short=12 tok long=403 tok
+  threads 4: open 0.69 s, first short 123 ms, first long 493 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 109.0 ms (min 102.4)
+  threads 4 long: median 506.7 ms (min 487.5)
+  threads 4 50 passages: median 4169 ms = 83.4 ms per passage
+  memory: RSS 695 MiB (+684 MiB over start), peak 695 MiB, VRAM +0 MiB (amdgpu only)
+## run 1 q8 webgpu
+variant onnx-q8 device webgpu load 0.90s short=12 tok long=403 tok
+  threads 4: open 0.98 s, first short 53 ms, first long 65 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 15.0 ms (min 14.7)
+  threads 4 long: median 40.8 ms (min 40.3)
+  threads 4 50 passages: median 319 ms = 6.4 ms per passage
+  memory: RSS 404 MiB (+393 MiB over start), peak 523 MiB, VRAM +762 MiB (amdgpu only)
+## run 1 fp16 cpu
+variant onnx-fp16 device cpu load 0.80s short=12 tok long=403 tok
+  threads 4: open 0.85 s, first short 52 ms, first long 495 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 41.3 ms (min 38.3)
+  threads 4 long: median 509.3 ms (min 496.2)
+  threads 4 50 passages: median 4082 ms = 81.6 ms per passage
+  memory: RSS 844 MiB (+833 MiB over start), peak 844 MiB, VRAM +0 MiB (amdgpu only)
+## run 1 fp16 webgpu
+variant onnx-fp16 device webgpu load 1.02s short=12 tok long=403 tok
+  threads 4: open 1.00 s, first short 54 ms, first long 38 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 15.5 ms (min 15.2)
+  threads 4 long: median 23.9 ms (min 23.8)
+  threads 4 50 passages: median 171 ms = 3.4 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 652 MiB, VRAM +775 MiB (amdgpu only)
+## run 1 fp32 cpu
+variant onnx-fp32 device cpu load 1.04s short=12 tok long=403 tok
+  threads 4: open 0.94 s, first short 23 ms, first long 394 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 20.8 ms (min 19.7)
+  threads 4 long: median 392.5 ms (min 382.3)
+  threads 4 50 passages: median 3247 ms = 64.9 ms per passage
+  memory: RSS 922 MiB (+911 MiB over start), peak 922 MiB, VRAM +0 MiB (amdgpu only)
+## run 1 fp32 webgpu
+variant onnx-fp32 device webgpu load 1.30s short=12 tok long=403 tok
+  threads 4: open 2.42 s, first short 121 ms, first long 74 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 33.7 ms (min 23.9)
+  threads 4 long: median 43.9 ms (min 35.5)
+  threads 4 50 passages: median 288 ms = 5.8 ms per passage
+  memory: RSS 404 MiB (+393 MiB over start), peak 908 MiB, VRAM +1497 MiB (amdgpu only)
+## run 2 q4 cpu
+variant onnx-q4 device cpu load 1.07s short=12 tok long=403 tok
+  threads 4: open 0.90 s, first short 22 ms, first long 381 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 19.4 ms (min 18.4)
+  threads 4 long: median 612.6 ms (min 382.2)
+  threads 4 50 passages: median 3443 ms = 68.9 ms per passage
+  memory: RSS 548 MiB (+537 MiB over start), peak 548 MiB, VRAM +0 MiB (amdgpu only)
+## run 2 q4 webgpu
+variant onnx-q4 device webgpu load 0.84s short=12 tok long=403 tok
+  threads 4: open 0.79 s, first short 58 ms, first long 50 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 12.8 ms (min 12.6)
+  threads 4 long: median 31.9 ms (min 31.7)
+  threads 4 50 passages: median 241 ms = 4.8 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 460 MiB, VRAM +629 MiB (amdgpu only)
+## run 2 q4f16 cpu
+variant onnx-q4f16 device cpu load 0.88s short=12 tok long=403 tok
+  threads 4: open 0.88 s, first short 23 ms, first long 445 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 21.3 ms (min 20.1)
+  threads 4 long: median 439.0 ms (min 431.1)
+  threads 4 50 passages: median 3728 ms = 74.6 ms per passage
+  memory: RSS 522 MiB (+512 MiB over start), peak 522 MiB, VRAM +0 MiB (amdgpu only)
+## run 2 q4f16 webgpu
+variant onnx-q4f16 device webgpu load 0.83s short=12 tok long=403 tok
+  threads 4: open 0.92 s, first short 61 ms, first long 45 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 14.1 ms (min 13.9)
+  threads 4 long: median 26.9 ms (min 26.6)
+  threads 4 50 passages: median 214 ms = 4.3 ms per passage
+  memory: RSS 404 MiB (+393 MiB over start), peak 459 MiB, VRAM +408 MiB (amdgpu only)
+## run 2 q8 cpu
+variant onnx-q8 device cpu load 0.66s short=12 tok long=403 tok
+  threads 4: open 0.64 s, first short 103 ms, first long 486 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 93.8 ms (min 88.2)
+  threads 4 long: median 485.7 ms (min 476.2)
+  threads 4 50 passages: median 4006 ms = 80.1 ms per passage
+  memory: RSS 695 MiB (+684 MiB over start), peak 695 MiB, VRAM +0 MiB (amdgpu only)
+## run 2 q8 webgpu
+variant onnx-q8 device webgpu load 0.92s short=12 tok long=403 tok
+  threads 4: open 0.85 s, first short 56 ms, first long 59 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 14.9 ms (min 14.7)
+  threads 4 long: median 40.0 ms (min 39.8)
+  threads 4 50 passages: median 321 ms = 6.4 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 524 MiB, VRAM +762 MiB (amdgpu only)
+## run 2 fp16 cpu
+variant onnx-fp16 device cpu load 0.85s short=12 tok long=403 tok
+  threads 4: open 0.88 s, first short 50 ms, first long 501 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 42.1 ms (min 39.3)
+  threads 4 long: median 551.0 ms (min 543.6)
+  threads 4 50 passages: median 4092 ms = 81.8 ms per passage
+  memory: RSS 845 MiB (+834 MiB over start), peak 845 MiB, VRAM +0 MiB (amdgpu only)
+## run 2 fp16 webgpu
+variant onnx-fp16 device webgpu load 1.03s short=12 tok long=403 tok
+  threads 4: open 0.96 s, first short 71 ms, first long 44 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 15.2 ms (min 15.1)
+  threads 4 long: median 23.5 ms (min 23.2)
+  threads 4 50 passages: median 169 ms = 3.4 ms per passage
+  memory: RSS 405 MiB (+394 MiB over start), peak 652 MiB, VRAM +775 MiB (amdgpu only)
+## run 2 fp32 cpu
+variant onnx-fp32 device cpu load 0.91s short=12 tok long=403 tok
+  threads 4: open 0.91 s, first short 35 ms, first long 508 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 24.1 ms (min 21.5)
+  threads 4 long: median 446.2 ms (min 387.4)
+  threads 4 50 passages: median 3520 ms = 70.4 ms per passage
+  memory: RSS 927 MiB (+917 MiB over start), peak 927 MiB, VRAM +0 MiB (amdgpu only)
+## run 2 fp32 webgpu
+variant onnx-fp32 device webgpu load 1.25s short=12 tok long=403 tok
+  threads 4: open 1.27 s, first short 76 ms, first long 54 ms (cold: shader/kernels compiled on first use of a shape)
+  threads 4 short: median 18.7 ms (min 18.5)
+  threads 4 long: median 34.1 ms (min 33.4)
+  threads 4 50 passages: median 246 ms = 4.9 ms per passage
+  memory: RSS 403 MiB (+393 MiB over start), peak 908 MiB, VRAM +1497 MiB (amdgpu only)
+ 19:56:56 up 13 days, 12:41,  3 users,  load average: 8.32, 10.68, 12.95

@@ -17,6 +17,9 @@
 //! them against the fixtures.
 
 use crate::Variant;
+use crate::runner::{self, OUTPUT};
+use chws::Tensor;
+use chws::conformance::{Expect, Spec, Tolerance, compare};
 use cmbd::read_set;
 use std::sync::OnceLock;
 
@@ -56,21 +59,7 @@ pub fn canary() -> &'static Canary {
 /// measurements and far above what a broken device returns (below 0.9 or not
 /// finite); the conformance bars in `cmbd-conformance` are the real test.
 pub fn bar(v: Variant) -> f32 {
-    match v {
-        Variant::Fp32 | Variant::Fp16 => 0.999,
-        Variant::Q8 => 0.99,
-        Variant::Q4 | Variant::Q4F16 => 0.95,
-    }
-}
-
-fn cosine(a: &[f32], b: &[f32]) -> f32 {
-    let (mut dot, mut na, mut nb) = (0f64, 0f64, 0f64);
-    for (x, y) in a.iter().zip(b) {
-        dot += f64::from(*x) * f64::from(*y);
-        na += f64::from(*x) * f64::from(*x);
-        nb += f64::from(*y) * f64::from(*y);
-    }
-    (dot / (na.sqrt() * nb.sqrt())) as f32
+    Tolerance::for_precision(v.precision()).min_cosine
 }
 
 /// Compare `got` (one raw vector per canary text) with the known vectors.
@@ -83,6 +72,10 @@ pub fn check(c: &Canary, got: &[Vec<f32>], bar: f32) -> Result<String, String> {
             c.vectors.len()
         ));
     }
+    let tol = Tolerance {
+        min_cosine: bar,
+        max_abs: None,
+    };
     let mut min = f32::INFINITY;
     for (i, (g, want)) in got.iter().zip(&c.vectors).enumerate() {
         if g.len() != want.len() {
@@ -92,20 +85,35 @@ pub fn check(c: &Canary, got: &[Vec<f32>], bar: f32) -> Result<String, String> {
                 want.len()
             ));
         }
-        if g.iter().any(|x| !x.is_finite()) {
-            return Err(format!("text {i}: not finite"));
-        }
-        let cos = cosine(g, want);
-        if !cos.is_finite() {
-            return Err(format!("text {i}: zero vector"));
-        }
-        min = min.min(cos);
+        let t = |v: &[f32]| Tensor::f32(vec![v.len()], v.to_vec()).map_err(|e| e.to_string());
+        let a = compare(&t(g)?, &t(want)?, tol).map_err(|e| format!("text {i}: {e}"))?;
+        min = min.min(a.cosine);
     }
-    if min >= bar {
-        Ok(format!("canary cosine {min:.5}, bar {bar}"))
-    } else {
-        Err(format!("canary cosine {min:.5} below bar {bar}"))
-    }
+    Ok(format!("canary cosine {min:.5}, bar {bar}"))
+}
+
+/// The canary as one chws [`Spec`]: all four texts in one padded batch, so a
+/// device compiles one shape. The batch as a whole is compared with the known
+/// vectors by the kit; the relation holds every text to the bar on its own.
+/// `ids` are the token ids of [`Canary::texts`].
+pub(crate) fn spec(ids: &[Vec<i64>], pad_id: i64, bar: f32) -> Result<Spec, String> {
+    let c = canary();
+    let batch: Vec<&[i64]> = ids.iter().map(Vec::as_slice).collect();
+    let width = c.vectors.first().map_or(0, Vec::len);
+    let known = Tensor::f32(
+        vec![c.vectors.len(), width],
+        c.vectors.iter().flatten().copied().collect(),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(Spec::new("canary", runner::inputs(&batch, pad_id)?)
+        .expect(OUTPUT, Expect::Recorded(known))
+        .relation("every text on its own", move |out| {
+            let t = out.require(OUTPUT)?;
+            let flat = t.as_f32().ok_or("not f32")?;
+            let w = *t.shape.last().ok_or("scalar output")?;
+            let rows: Vec<Vec<f32>> = flat.chunks_exact(w.max(1)).map(<[f32]>::to_vec).collect();
+            check(canary(), &rows, bar).map(|_| ())
+        }))
 }
 
 #[cfg(test)]

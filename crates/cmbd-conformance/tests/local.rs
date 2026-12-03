@@ -14,11 +14,7 @@ use cmbd_local::{LocalEmbedder, Variant};
 use std::path::PathBuf;
 
 fn cache() -> PathBuf {
-    std::env::var_os("CMBD_MODEL_CACHE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/cmbd")
-        })
+    cmbd_local::default_cache_dir()
 }
 
 fn variants() -> Vec<Variant> {
