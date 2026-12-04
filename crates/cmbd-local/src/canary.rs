@@ -93,10 +93,11 @@ pub fn check(c: &Canary, got: &[Vec<f32>], bar: f32) -> Result<String, String> {
 }
 
 /// The canary as one chws [`Spec`]: all four texts in one padded batch, so a
-/// device compiles one shape. The batch as a whole is compared with the known
-/// vectors by the kit; the relation holds every text to the bar on its own.
+/// device compiles one shape. The kit compares the batch row by row with the
+/// known vectors (`Expect::RecordedRows`), so the least cosine over the texts
+/// is held to the bar.
 /// `ids` are the token ids of [`Canary::texts`].
-pub(crate) fn spec(ids: &[Vec<i64>], pad_id: i64, bar: f32) -> Result<Spec, String> {
+pub(crate) fn spec(ids: &[Vec<i64>], pad_id: i64) -> Result<Spec, String> {
     let c = canary();
     let batch: Vec<&[i64]> = ids.iter().map(Vec::as_slice).collect();
     let width = c.vectors.first().map_or(0, Vec::len);
@@ -106,14 +107,7 @@ pub(crate) fn spec(ids: &[Vec<i64>], pad_id: i64, bar: f32) -> Result<Spec, Stri
     )
     .map_err(|e| e.to_string())?;
     Ok(Spec::new("canary", runner::inputs(&batch, pad_id)?)
-        .expect(OUTPUT, Expect::Recorded(known))
-        .relation("every text on its own", move |out| {
-            let t = out.require(OUTPUT)?;
-            let flat = t.as_f32().ok_or("not f32")?;
-            let w = *t.shape.last().ok_or("scalar output")?;
-            let rows: Vec<Vec<f32>> = flat.chunks_exact(w.max(1)).map(<[f32]>::to_vec).collect();
-            check(canary(), &rows, bar).map(|_| ())
-        }))
+        .expect(OUTPUT, Expect::RecordedRows(known)))
 }
 
 #[cfg(test)]

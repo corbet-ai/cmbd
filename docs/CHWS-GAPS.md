@@ -1,9 +1,10 @@
 # What chws and cnnx lacked for cmbd
 
-Found while moving `cmbd-local` onto chws and cnnx (rev `f0cfdbd`). Neither
-crate was changed; each item says what was done here instead.
+Found while moving `cmbd-local` onto chws and cnnx (rev `f0cfdbd`). All three
+are closed by chws rev `3e5443b`, which cmbd now pins; each item says what was
+done here before and what replaced it.
 
-## 1. A pack whose files lie directly in the store root
+## 1. (closed) A pack whose files lie directly in the store root
 
 cmbd's cache directory has always been the model directory itself:
 `<cache>/tokenizer.json`, `<cache>/onnx/<stem>.onnx[_data]`, and applications
@@ -14,32 +15,33 @@ and `verify` work), but `Store::fetch_from` calls
 `create_dir_all("<root>/.")`, which fails with `No such file or directory` when
 `<root>` does not exist yet.
 
-* Worked around: `fetch` creates the cache directory itself before calling
+* Closed in `3e5443b`: `Store::fetch_from` creates the root and the id `.` is
+  documented; the workaround is removed. Before: `fetch` created the cache directory itself before calling
   `Store::fetch`.
 * Proposed: `Store::fetch_from` creates `self.root` first, and `Pack::id == ""`
   (or `"."`) is documented as "the files lie in the store root", with a test.
   No signature changes.
 
-## 2. The least cosine over the rows of a batch
+## 2. (closed) The least cosine over the rows of a batch
 
 The canary embeds four texts in one padded batch so that a device compiles one
 shape. `Expect::Recorded` compares the batch as one flattened tensor; the cosine
 of the whole batch hides one wrong text among three right ones (0.98234 for q4
 where the worst single text is 0.97792). cmbd's bar is on the worst text.
 
-* Worked around: the batch is compared by the kit and a `Spec::relation` holds
-  each row to the bar on its own (`canary::spec`).
+* Closed in `3e5443b`: `canary::spec` uses `Expect::RecordedRows`; the extra
+  `Spec::relation` is removed. Before: a relation held each row to the bar.
 * Proposed:
   `pub fn compare_rows(got: &Tensor, want: &Tensor, tol: Tolerance) -> Result<Agreement, String>`
   comparing along the first dimension, giving the least cosine and largest
   difference over the rows, and `Expect::RecordedRows(Tensor)` using it, so
   `check_specs` reports the worst row.
 
-## 3. The ONNX Runtime environment name
+## 3. (closed) The ONNX Runtime environment name
 
 cnnx names its process-wide environment `chws`; cmbd named it `cmbd`. It shows in
-ONNX Runtime logs and profiles only. Not worked around, nothing depends on it.
-If wanted: `Cnnx::with_environment_name(&'static str)` before the first open.
+ONNX Runtime logs and profiles only. Closed in `3e5443b` as `cnnx::set_environment_name`; `LocalEmbedder::open`
+calls it with `cmbd` before the first open.
 
 ## 4. Not gaps
 

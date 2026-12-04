@@ -276,11 +276,14 @@ impl LocalEmbedder {
                 .map(|t| tokenize(&tokenizer, &preset, t, None).map_err(|e| e.to_string()))
                 .collect::<std::result::Result<_, _>>()
                 .map_err(Error::Backend)?;
-            let spec = canary::spec(&ids, pad_id, tol.min_cosine).map_err(Error::Backend)?;
+            let spec = canary::spec(&ids, pad_id).map_err(Error::Backend)?;
             Box::new(spec_verifier(vec![spec], tol))
         } else {
             Box::new(|_| Ok("not verified".into()))
         };
+        // Names the ONNX Runtime environment in its logs and profiles; an
+        // application that opened ONNX Runtime first keeps its own name.
+        let _ = cnnx::set_environment_name("cmbd");
         match chws::select(
             options.device,
             Platform::current(),
@@ -367,9 +370,6 @@ impl LocalEmbedder {
 fn fetch(dir: &Path, variant: Variant) -> Result<()> {
     static DOWNLOADING: Mutex<()> = Mutex::new(());
     let _guard = DOWNLOADING.lock().unwrap_or_else(|p| p.into_inner());
-    // chws creates `<root>/<id>` with `create_dir_all`, which fails for the id
-    // `.` when the root itself does not exist yet (docs/CHWS-GAPS.md, 1).
-    std::fs::create_dir_all(dir).map_err(be)?;
     Store::at(dir).fetch(variant.pack()).map(|_| ()).map_err(be)
 }
 
