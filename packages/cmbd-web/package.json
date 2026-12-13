@@ -8,7 +8,7 @@
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "files": ["src"],
-  "repository": "https://git.corbet.ch/corbet-libre/cmbd.git",
+  "repository": "https://git.corbet.ch/corbet-ai/cmbd.git",
   "scripts": { "test": "node --test test/" },
   "dependencies": { "@huggingface/transformers": "4.3.2" }
 }
