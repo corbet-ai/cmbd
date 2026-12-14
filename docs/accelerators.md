@@ -120,9 +120,8 @@ far below what each build measures (below) and far above what a broken device
 returns (below 0.9, or not finite). An accelerator under the bar is *refused*
 and the next one is tried. The four texts go in one padded batch, so a device
 compiles one shape; chws's conformance kit compares the batch with the known
-vectors (the detail in `selection()` reads `1 cases, cosine 0.98234, largest
-difference 2.90e-2`, the cosine of the whole batch) and a relation holds every
-text to the bar on its own. The check costs about 0.1 s once per open. The
+vectors row by row (`Expect::RecordedRows`), so the worst of the four texts is
+what has to meet the bar. The check costs about 0.1 s once per open. The
 conformance suite below is the full test, the canary the run-time guard.
 
 Seen on this machine with the Vulkan driver hidden
@@ -290,8 +289,8 @@ was started to prove that failing is clean:
   and `npu` then fall to the next accelerator. Type-checked for Windows x64 and
   arm64. The NPU needs static input shapes, which this graph does not have: it
   may need the dynamic-shape handling of the provider or padding to fixed
-  lengths, to be settled on the Intel laptop. The same holds for the Intel GPU
-  through OpenVINO. The laptop has Vulkan too, so WebGPU is the path that can be
+  lengths, to be settled on Intel hardware. The same holds for the Intel GPU
+  through OpenVINO. Such a machine has Vulkan too, so WebGPU is the path that can be
   tried first.
 * **CUDA and TensorRT**: built with `--features cuda,tensorrt` (65 MB download);
   the provider libraries load and fail with `libcublasLt.so.13: cannot open
@@ -399,7 +398,7 @@ available sets otherwise.
 
 ## Folding `cmbd-local` into `cmbd`
 
-The owner's direction is that `cmbd-local` should not exist and everything lives
+The plan is that `cmbd-local` goes away and everything lives
 in `cmbd`. Nothing was restructured here, and the new code was placed so the
 move is mechanical:
 

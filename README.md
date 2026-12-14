@@ -20,6 +20,16 @@ License: LGPL-3.0-only WITH LGPL-3.0-linking-exception (see `LICENSE.md`).
 Nothing is published to crates.io or npm yet; the crates and the package are
 `publish = false` / `private`.
 
+## Quick start
+
+Nothing is published to a registry, so depend on the Git repository:
+
+```toml
+[dependencies]
+cmbd = { git = "https://git.corbet.ch/corbet-ai/cmbd.git" }
+cmbd-local = { git = "https://git.corbet.ch/corbet-ai/cmbd.git" }
+```
+
 ## Embedding a text
 
 Rust service, local backend (first call downloads the 207 MB q4 build into the
@@ -167,13 +177,13 @@ Asymmetric retrieval: queries with a query-side prefix, corpus items with
 `Document` (for a titled document use `Prompt::titled_document(title, text)`
 with `Prompt::None`). Symmetric tasks: the same prefix on every input.
 
-## Prompt scheme: measurements for the owner's decision
+## Prompt scheme: measurements
 
-The charter says "no task prefix"; the model card prescribes task prompts.
-cmbd implements both and records the scheme in every vector (`PromptScheme::NONE`:
+The model card prescribes task prompts.
+cmbd implements both "no prefix" and the card's scheme and records the scheme in every vector (`PromptScheme::NONE`:
 no prefix anywhere; `PromptScheme::CARD`: `search_query` prefix on queries,
 `document` prefix on corpus items). **No default is chosen between them by this
-section**; the library default today is `none` only because the charter says so.
+section**; the library default today is `none`.
 
 Setup: the 50 fixture texts are the corpus; `fixtures/queries.json` has 48 short
 queries (12 roles x 4 languages, `tools/make_queries.py`); a query's relevant

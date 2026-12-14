@@ -20,9 +20,6 @@ and `verify` work), but `Store::fetch_from` calls
 * Closed in `3e5443b`: `Store::fetch_from` creates the root and the id `.` is
   documented; the workaround is removed. Before: `fetch` created the cache directory itself before calling
   `Store::fetch`.
-* Proposed: `Store::fetch_from` creates `self.root` first, and `Pack::id == ""`
-  (or `"."`) is documented as "the files lie in the store root", with a test.
-  No signature changes.
 
 ## 2. (closed) The least cosine over the rows of a batch
 
@@ -33,11 +30,6 @@ where the worst single text is 0.97792). cmbd's bar is on the worst text.
 
 * Closed in `3e5443b`: `canary::spec` uses `Expect::RecordedRows`; the extra
   `Spec::relation` is removed. Before: a relation held each row to the bar.
-* Proposed:
-  `pub fn compare_rows(got: &Tensor, want: &Tensor, tol: Tolerance) -> Result<Agreement, String>`
-  comparing along the first dimension, giving the least cosine and largest
-  difference over the rows, and `Expect::RecordedRows(Tensor)` using it, so
-  `check_specs` reports the worst row.
 
 ## 3. (closed) The ONNX Runtime environment name
 
