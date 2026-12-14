@@ -1,2 +1,8 @@
 [advisories]
-ignore = []
+ignore = [
+  # paste is unmaintained (its author archived it); the notice names no
+  # vulnerability and there is no fixed version. It is a compile-time proc
+  # macro that `tokenizers` 0.22, the newest stable release, depends on; the
+  # maintained fork is `pastey`. Remove this entry when tokenizers drops paste.
+  { id = "RUSTSEC-2024-0436", reason = "unmaintained proc macro pulled in by tokenizers 0.22, no fixed version, compile time only" },
+]
