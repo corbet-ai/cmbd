@@ -7,15 +7,83 @@
 //! same answer twice, one session shared by four threads) hold for cnnx on
 //! this model.
 //!
+//! Which accelerators are exercised depends on the machine. One that is not
+//! built in, has no hardware, or has hardware that this process cannot drive
+//! (a render node without a Vulkan driver stack, as in a CI sandbox: WebGPU
+//! then finds no adapter) is reported and does not fail the run, because
+//! that is a fact about the environment. `CMBD_REQUIRE` (for example
+//! `webgpu,openvino`) names accelerators that must open and agree; set it on
+//! a machine whose GPU is meant to work. An accelerator that opens and gives
+//! other numbers than the CPU always fails.
+//!
 //! The model is fetched into `CMBD_MODEL_CACHE` (default `$HOME/.cache/cmbd`)
 //! on first use; `CMBD_VARIANTS` picks builds (default `q4`).
 
 use chws::conformance::{Case, DeviceVerdict, Tolerance, agree_across_devices, run_suite};
-use chws::{OpenOptions, Platform, Tensor};
+use chws::format::Format;
+use chws::{Accelerator, Backend, OpenOptions, Platform, Presence, Session, Tensor};
 use cmbd_conformance::baseline_texts;
 use cmbd_local::{LocalEmbedder, Variant};
 use cnnx::Cnnx;
 use tokenizers::Tokenizer;
+
+/// The accelerators `CMBD_REQUIRE` names: they must open and agree.
+fn required() -> String {
+    std::env::var("CMBD_REQUIRE").unwrap_or_default()
+}
+
+/// cnnx narrowed to the CPU and the required accelerators, so that the kit's
+/// own device leg answers for exactly those. Every other accelerator is judged
+/// by `every_device_that_opens_gives_the_cpu_vectors`, which reports one that
+/// does not open instead of failing on it.
+struct Narrowed {
+    inner: Cnnx,
+    accelerators: &'static [Accelerator],
+}
+
+impl Narrowed {
+    fn to_the_required(inner: Cnnx) -> Narrowed {
+        let required = required();
+        let keep: Vec<Accelerator> = inner
+            .accelerators()
+            .iter()
+            .copied()
+            .filter(|a| *a == Accelerator::Cpu || required.contains(a.name()))
+            .collect();
+        Narrowed {
+            inner,
+            // `Backend::accelerators` hands out a `'static` slice; a test
+            // process lives once, so the leak is one small slice.
+            accelerators: Box::leak(keep.into_boxed_slice()),
+        }
+    }
+}
+
+impl Backend for Narrowed {
+    fn id(&self) -> &'static str {
+        self.inner.id()
+    }
+    fn format(&self) -> Format {
+        self.inner.format()
+    }
+    fn accelerators(&self) -> &'static [Accelerator] {
+        self.accelerators
+    }
+    fn available(&self, a: Accelerator) -> Result<(), String> {
+        self.inner.available(a)
+    }
+    fn presence(&self, a: Accelerator, platform: Platform) -> Presence {
+        self.inner.presence(a, platform)
+    }
+    fn open(
+        &self,
+        model: &std::path::Path,
+        a: Accelerator,
+        opts: &OpenOptions,
+    ) -> Result<Box<dyn Session>, String> {
+        self.inner.open(model, a, opts)
+    }
+}
 
 fn variants() -> Vec<Variant> {
     std::env::var("CMBD_VARIANTS")
@@ -74,7 +142,7 @@ fn model(v: Variant) -> (std::path::PathBuf, std::path::PathBuf) {
 
 #[test]
 fn every_device_that_opens_gives_the_cpu_vectors() {
-    let required = std::env::var("CMBD_REQUIRE").unwrap_or_default();
+    let required = required();
     for v in variants() {
         let (dir, file) = model(v);
         let cases = cases(&dir);
@@ -96,11 +164,12 @@ fn every_device_that_opens_gives_the_cpu_vectors() {
             println!("{v:?} {}: {:?}", r.accelerator, r.verdict);
             match &r.verdict {
                 DeviceVerdict::Agrees(_) => agreeing += 1,
-                DeviceVerdict::Skipped(_) => {
+                DeviceVerdict::Skipped(_) | DeviceVerdict::OpenFailed(_) => {
                     assert!(
                         !required.contains(r.accelerator.name()),
-                        "{} is required here but was skipped",
-                        r.accelerator
+                        "{} is required here but is not usable: {:?}",
+                        r.accelerator,
+                        r.verdict
                     );
                 }
                 other => panic!("{v:?} {}: {other:?}", r.accelerator),
@@ -116,7 +185,7 @@ fn the_cnnx_interface_holds_for_this_model() {
     let (dir, file) = model(v);
     let cases = cases(&dir);
     let report = run_suite(
-        &Cnnx::new(),
+        &Narrowed::to_the_required(Cnnx::new()),
         Platform::current(),
         &file,
         &OpenOptions {
