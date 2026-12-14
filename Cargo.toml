@@ -16,8 +16,8 @@ serde_json = "1"
 half = "2"
 cmbd = { path = "crates/cmbd", version = "0.0.0" }
 # The common layer for local models (hardware selection, back ends, model store).
-chws = { git = "https://git.corbet.ch/corbet-ai/chws.git", rev = "3e5443b" }
-cnnx = { git = "https://git.corbet.ch/corbet-ai/chws.git", rev = "3e5443b", default-features = false }
+chws = { git = "https://git.corbet.ch/corbet-ai/chws.git", rev = "30d19ee" }
+cnnx = { git = "https://git.corbet.ch/corbet-ai/chws.git", rev = "30d19ee", default-features = false }
 
 # Dependencies are compiled optimised even in dev/test builds: tokenisation of
 # a 32 MB vocabulary and the conformance suite are unusably slow otherwise.
